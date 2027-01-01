@@ -41,7 +41,7 @@ const FEATURES = [
   {
     icon: ShieldCheck,
     title: 'Private by design',
-    text: 'Sign in with a 6-digit email OTP code — no password. Postgres row-level security means your tracker is visible to you alone.',
+    text: 'Create an account with your name, email and password. Postgres row-level security means your tracker is visible to you alone.',
   },
 ];
 
