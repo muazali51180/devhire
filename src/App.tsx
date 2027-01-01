@@ -1,21 +1,57 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BriefcaseBusiness, CheckCircle2, LogIn, LogOut, MailCheck, RotateCcw } from 'lucide-react';
+import {
+  BriefcaseBusiness,
+  CheckCircle2,
+  Download,
+  GraduationCap,
+  LogIn,
+  LogOut,
+  MailCheck,
+  RotateCcw,
+} from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
-import type { Application, ApplicationDraft, Status } from './types';
-import { STATUS_LABELS } from './types';
+import type {
+  Application,
+  ApplicationDraft,
+  Status,
+  UniversityStatus,
+  UniversityTask,
+  UniversityTaskDraft,
+} from './types';
+import { STATUS_LABELS, UNIVERSITY_STATUS_LABELS } from './types';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
-import { DemoStore, SupabaseStore, type ApplicationStore } from './lib/store';
+import {
+  DemoStore,
+  DemoUniversityStore,
+  SupabaseStore,
+  SupabaseUniversityStore,
+  type ApplicationStore,
+  type UniversityTaskStore,
+} from './lib/store';
 import Landing from './components/Landing';
 import Dashboard from './components/Dashboard';
+import UniversityDashboard from './components/UniversityDashboard';
 import ApplicationModal from './components/ApplicationModal';
+import UniversityTaskModal from './components/UniversityTaskModal';
 import AuthModal from './components/AuthModal';
+import TodayStrip, { countByFilter, type DeadlineFilter } from './components/TodayStrip';
 
 type Mode = 'landing' | 'demo' | 'account';
+type Section = 'applications' | 'university';
+
+/** Chromium's install prompt event (not in the standard TS DOM lib yet). */
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
 
 export default function App() {
   const [mode, setMode] = useState<Mode>('landing');
+  const [section, setSection] = useState<Section>('applications');
+  const [deadlineFilter, setDeadlineFilter] = useState<DeadlineFilter | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);
+  const [tasks, setTasks] = useState<UniversityTask[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [authOpen, setAuthOpen] = useState(false);
@@ -23,9 +59,14 @@ export default function App() {
     initial: Application | null;
     defaultStatus: Status;
   } | null>(null);
+  const [taskModal, setTaskModal] = useState<{
+    initial: UniversityTask | null;
+    defaultStatus: UniversityStatus;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState('');
   const toastTimer = useRef<number | undefined>(undefined);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -34,17 +75,53 @@ export default function App() {
   }, []);
 
   const demoStore = useMemo(() => new DemoStore(), []);
+  const demoTaskStore = useMemo(() => new DemoUniversityStore(), []);
   const storeRef = useRef<ApplicationStore>(demoStore);
+  const taskStoreRef = useRef<UniversityTaskStore>(demoTaskStore);
 
-  const loadApplications = useCallback(async (store: ApplicationStore) => {
-    setLoading(true);
-    setError('');
+  const loadAll = useCallback(
+    async (store: ApplicationStore, taskStore: UniversityTaskStore) => {
+      setLoading(true);
+      setError('');
+      try {
+        // allSettled: if university_tasks does not exist yet (frontend
+        // deployed before the SQL was run), applications must still load.
+        const [appsResult, tasksResult] = await Promise.allSettled([
+          store.list(),
+          taskStore.list(),
+        ]);
+        if (appsResult.status === 'fulfilled') setApplications(appsResult.value);
+        if (tasksResult.status === 'fulfilled') setTasks(tasksResult.value);
+        const failed = [appsResult, tasksResult].find(
+          (r): r is PromiseRejectedResult => r.status === 'rejected',
+        );
+        if (failed) {
+          setError(
+            failed.reason instanceof Error
+              ? failed.reason.message
+              : 'Could not load your data.',
+          );
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [],
+  );
+
+  const reloadApplications = useCallback(async () => {
     try {
-      setApplications(await store.list());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load applications.');
-    } finally {
-      setLoading(false);
+      setApplications(await storeRef.current.list());
+    } catch {
+      // Keep the optimistic state; the error banner already explains.
+    }
+  }, []);
+
+  const reloadTasks = useCallback(async () => {
+    try {
+      setTasks(await taskStoreRef.current.list());
+    } catch {
+      // Keep the optimistic state; the error banner already explains.
     }
   }, []);
 
@@ -60,34 +137,66 @@ export default function App() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  // Signed in → account mode with the Supabase store. Signed out → demo.
+  // PWA install: capture the browser's prompt so we can offer one-tap
+  // install. Hidden entirely when the browser never offers it (iOS uses
+  // Share → Add to Home Screen instead; the manifest covers that).
+  useEffect(() => {
+    const onPrompt = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => setInstallPrompt(null);
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  const installApp = async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice;
+    if (choice.outcome === 'accepted') setInstallPrompt(null);
+  };
+
+  // Signed in → account mode with the Supabase stores. Signed out → demo.
   useEffect(() => {
     if (user) {
       const store = new SupabaseStore(user.id);
+      const taskStore = new SupabaseUniversityStore(user.id);
       storeRef.current = store;
+      taskStoreRef.current = taskStore;
       setMode('account');
       setAuthOpen(false);
-      void loadApplications(store);
+      void loadAll(store, taskStore);
     } else if (mode === 'account') {
       storeRef.current = demoStore;
+      taskStoreRef.current = demoTaskStore;
       setMode('landing');
       setApplications([]);
+      setTasks([]);
     }
     // `mode` is intentionally not a dependency: this reacts to auth changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, demoStore, loadApplications]);
+  }, [user, demoStore, demoTaskStore, loadAll]);
 
   const enterDemo = () => {
     storeRef.current = demoStore;
+    taskStoreRef.current = demoTaskStore;
     setMode('demo');
-    void loadApplications(demoStore);
+    void loadAll(demoStore, demoTaskStore);
   };
 
   const resetDemo = () => {
     localStorage.removeItem('devhire.demo.applications.v1');
-    void loadApplications(demoStore);
+    localStorage.removeItem('devhire.demo.universityTasks.v1');
+    void loadAll(demoStore, demoTaskStore);
     showToast('Demo data reset');
   };
+
+  /* ---------------------------- Applications ---------------------------- */
 
   const handleSave = async (draft: ApplicationDraft) => {
     setSaving(true);
@@ -113,6 +222,30 @@ export default function App() {
     }
   };
 
+  /** Quick add: company name only, sensible defaults, edit details later. */
+  const handleQuickAddApplication = async (company: string) => {
+    setError('');
+    try {
+      const created = await storeRef.current.create({
+        company,
+        role: 'Developer Intern',
+        location: 'Remote (Pakistan)',
+        workType: 'remote',
+        salary: '',
+        link: '',
+        deadline: '',
+        appliedDate: '',
+        status: 'wishlist',
+        notes: '',
+        contact: '',
+      });
+      setApplications((prev) => [created, ...prev]);
+      showToast(`${company} added to Wishlist — tap Edit to add details`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not add the application.');
+    }
+  };
+
   const handleDelete = async (application: Application) => {
     const confirmed = window.confirm(
       `Delete the ${application.role} application at ${application.company}?`,
@@ -124,7 +257,7 @@ export default function App() {
       showToast(`${application.company} deleted`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not delete the application.');
-      void loadApplications(storeRef.current);
+      void reloadApplications();
     }
   };
 
@@ -140,7 +273,94 @@ export default function App() {
       showToast(`${target.company} moved to ${STATUS_LABELS[status]}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not move the application.');
-      void loadApplications(storeRef.current);
+      void reloadApplications();
+    }
+  };
+
+  /* ----------------------------- University ----------------------------- */
+
+  const handleSaveTask = async (draft: UniversityTaskDraft) => {
+    setSaving(true);
+    setError('');
+    try {
+      if (taskModal?.initial) {
+        const updated = await taskStoreRef.current.update(taskModal.initial.id, draft);
+        setTasks((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+      } else {
+        const created = await taskStoreRef.current.create(draft);
+        setTasks((prev) => [created, ...prev]);
+      }
+      setTaskModal(null);
+      showToast(
+        taskModal?.initial
+          ? 'Task updated'
+          : `Task added to ${UNIVERSITY_STATUS_LABELS[draft.status]}`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the task.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /** Quick add: task title only, sensible defaults, edit details later. */
+  const handleQuickAddTask = async (title: string) => {
+    setError('');
+    try {
+      const created = await taskStoreRef.current.create({
+        title,
+        subject: 'General',
+        type: 'assignment',
+        deadline: '',
+        status: 'pending',
+        notes: '',
+        link: '',
+      });
+      setTasks((prev) => [created, ...prev]);
+      showToast('Task added to Pending — tap Edit to add subject & deadline');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not add the task.');
+    }
+  };
+
+  const handleDeleteTask = async (task: UniversityTask) => {
+    const confirmed = window.confirm(`Delete the task "${task.title}"?`);
+    if (!confirmed) return;
+    setTasks((prev) => prev.filter((t) => t.id !== task.id));
+    try {
+      await taskStoreRef.current.remove(task.id);
+      showToast('Task deleted');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete the task.');
+      void reloadTasks();
+    }
+  };
+
+  const handleMoveTask = async (id: string, status: UniversityStatus) => {
+    const target = tasks.find((t) => t.id === id);
+    if (!target || target.status === status) return;
+    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, status } : t)));
+    try {
+      await taskStoreRef.current.setStatus(id, status);
+      showToast(`Task moved to ${UNIVERSITY_STATUS_LABELS[status]}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not move the task.');
+      void reloadTasks();
+    }
+  };
+
+  /* ------------------------------- Shared ------------------------------- */
+
+  const handleTodaySelect = (filter: DeadlineFilter | null) => {
+    setDeadlineFilter(filter);
+    if (!filter) return;
+    // Jump to the section that actually has matching items, if this one
+    // has none — one tap should land on the work, not an empty board.
+    const counts = countByFilter(applications, tasks, filter);
+    if (section === 'applications' && counts.applications === 0 && counts.tasks > 0) {
+      setSection('university');
+    } else if (section === 'university' && counts.tasks === 0 && counts.applications > 0) {
+      setSection('applications');
     }
   };
 
@@ -164,6 +384,11 @@ export default function App() {
         </button>
 
         <nav className="topbar__actions">
+          {installPrompt && (
+            <button type="button" className="btn btn--ghost btn--sm" onClick={installApp}>
+              <Download size={14} /> Install app
+            </button>
+          )}
           {mode === 'demo' && (
             <>
               <span className="mode-pill">Demo mode — sample data, saved on this device</span>
@@ -177,7 +402,7 @@ export default function App() {
               <span className="mode-pill">{user.email}</span>
               <span
                 className="mode-pill mode-pill--reminders"
-                title="We email you at 9:00 AM PKT the day before a wishlist/applied deadline"
+                title="We email you at 9:00 AM PKT the day before an application or university deadline"
               >
                 <MailCheck size={13} /> Email reminders on
               </span>
@@ -207,16 +432,63 @@ export default function App() {
       {mode === 'landing' ? (
         <Landing onTryDemo={enterDemo} onSignIn={() => setAuthOpen(true)} />
       ) : (
-        <Dashboard
-          applications={applications}
-          loading={loading}
-          onAdd={(status) => setModal({ initial: null, defaultStatus: status })}
-          onEdit={(application) =>
-            setModal({ initial: application, defaultStatus: application.status })
-          }
-          onDelete={handleDelete}
-          onMove={handleMove}
-        />
+        <>
+          <div className="section-switcher" role="tablist" aria-label="Section">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={section === 'applications'}
+              className={section === 'applications' ? 'is-active' : ''}
+              onClick={() => setSection('applications')}
+            >
+              <BriefcaseBusiness size={16} /> Applications
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={section === 'university'}
+              className={section === 'university' ? 'is-active' : ''}
+              onClick={() => setSection('university')}
+            >
+              <GraduationCap size={16} /> University
+            </button>
+          </div>
+
+          <TodayStrip
+            applications={applications}
+            tasks={tasks}
+            active={deadlineFilter}
+            onSelect={handleTodaySelect}
+          />
+
+          {section === 'applications' ? (
+            <Dashboard
+              applications={applications}
+              loading={loading}
+              onAdd={(status) => setModal({ initial: null, defaultStatus: status })}
+              onEdit={(application) =>
+                setModal({ initial: application, defaultStatus: application.status })
+              }
+              onDelete={handleDelete}
+              onMove={handleMove}
+              onQuickAdd={handleQuickAddApplication}
+              deadlineFilter={deadlineFilter}
+            />
+          ) : (
+            <UniversityDashboard
+              tasks={tasks}
+              loading={loading}
+              onAdd={(status) => setTaskModal({ initial: null, defaultStatus: status })}
+              onEdit={(task) =>
+                setTaskModal({ initial: task, defaultStatus: task.status })
+              }
+              onDelete={handleDeleteTask}
+              onMove={handleMoveTask}
+              onQuickAdd={handleQuickAddTask}
+              deadlineFilter={deadlineFilter}
+            />
+          )}
+        </>
       )}
 
       {modal && (
@@ -226,6 +498,15 @@ export default function App() {
           saving={saving}
           onClose={() => setModal(null)}
           onSave={handleSave}
+        />
+      )}
+      {taskModal && (
+        <UniversityTaskModal
+          initial={taskModal.initial}
+          defaultStatus={taskModal.defaultStatus}
+          saving={saving}
+          onClose={() => setTaskModal(null)}
+          onSave={handleSaveTask}
         />
       )}
       {authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}

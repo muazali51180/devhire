@@ -534,6 +534,121 @@ a { color: var(--accent); }
 /* =============================== Dashboard ============================= */
 .dashboard { padding-top: 26px; animation: fade-in 0.4s var(--ease) both; }
 
+/* --- Top-level section switcher (Applications | University) --- */
+.section-switcher {
+  display: flex;
+  gap: 4px;
+  margin-top: 22px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  width: fit-content;
+  max-width: 100%;
+}
+.section-switcher button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: none;
+  border: 0;
+  border-radius: 11px;
+  padding: 10px 20px;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.94rem;
+  white-space: nowrap;
+  transition: background var(--t-fast), color var(--t-fast);
+  -webkit-tap-highlight-color: transparent;
+}
+.section-switcher button:hover { color: var(--text); }
+.section-switcher button.is-active {
+  background: var(--surface-3);
+  color: var(--accent);
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+.section-switcher + .today-strip { margin-top: 14px; }
+
+/* --- Today strip: overdue / due today / due tomorrow across sections --- */
+.today-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.today-strip__label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--faint);
+  margin-right: 2px;
+}
+.today-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 8px 14px;
+  min-height: 40px;
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.88rem;
+  transition: border-color var(--t-fast), color var(--t-fast), background var(--t-fast);
+  -webkit-tap-highlight-color: transparent;
+}
+.today-chip:hover { color: var(--text); border-color: var(--border-strong); }
+.today-chip__count {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 9px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.today-chip--overdue .today-chip__count { color: #fca5a5; border-color: rgb(var(--red-rgb) / 0.5); background: rgb(var(--red-rgb) / 0.12); }
+.today-chip--today .today-chip__count { color: #fcd34d; border-color: rgb(var(--amber-rgb) / 0.55); background: rgb(var(--amber-rgb) / 0.13); }
+.today-chip--tomorrow .today-chip__count { color: var(--blue); border-color: rgb(var(--blue-rgb) / 0.45); background: rgb(var(--blue-rgb) / 0.1); }
+.today-chip.is-active { color: var(--text); border-color: var(--accent); background: rgb(var(--accent-rgb) / 0.09); box-shadow: var(--ring); }
+.today-chip--clear { color: var(--accent); border-color: rgb(var(--accent-rgb) / 0.4); }
+.today-strip + .dashboard { padding-top: 18px; }
+
+/* --- Quick add: one input, Enter, done --- */
+.quick-add {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 5px 5px 5px 14px;
+  margin-bottom: 16px;
+  color: var(--amber);
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+}
+.quick-add:focus-within { border-color: var(--accent); box-shadow: var(--ring); }
+.quick-add input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  background: none;
+  border: 0;
+  outline: none;
+  padding: 0;
+  color: var(--text);
+}
+.quick-add input::placeholder { color: var(--faint); }
+.quick-add .btn { min-height: 40px; }
+.field__optional { color: var(--faint); font-weight: 500; font-size: 0.82em; }
+
 /* --- Stats --- */
 .stats {
   display: grid;
@@ -741,6 +856,11 @@ a { color: var(--accent); }
 .column--interview { --col: var(--amber); }
 .column--offer { --col: var(--accent); }
 .column--rejected { --col: var(--red); }
+.column--uni-pending { --col: var(--amber); }
+.column--uni-done { --col: var(--blue); }
+.column--uni-submitted { --col: var(--accent); }
+.board--university { grid-template-columns: repeat(3, minmax(252px, 1fr)); }
+.skeleton-grid--university { grid-template-columns: repeat(3, minmax(250px, 1fr)); }
 .column.is-dragover {
   border-color: var(--col);
   background: rgb(255 255 255 / 0.04);
@@ -822,6 +942,9 @@ a { color: var(--accent); }
 .card--interview { --col: var(--amber); }
 .card--offer { --col: var(--accent); }
 .card--rejected { --col: var(--red); opacity: 0.8; }
+.card--uni-pending { --col: var(--amber); }
+.card--uni-done { --col: var(--blue); }
+.card--uni-submitted { --col: var(--accent); }
 .card--rejected:hover { opacity: 1; }
 
 .card__head { position: relative; }
@@ -1000,6 +1123,9 @@ a { color: var(--accent); }
 .row--interview { --col: var(--amber); }
 .row--offer { --col: var(--accent); }
 .row--rejected { --col: var(--red); }
+.row--uni-pending { --col: var(--amber); }
+.row--uni-done { --col: var(--blue); }
+.row--uni-submitted { --col: var(--accent); }
 .row__main { flex: 1 1 240px; min-width: 0; display: flex; gap: 12px; align-items: center; }
 .row__main h3 {
   margin: 0;
@@ -1037,6 +1163,9 @@ a { color: var(--accent); }
 .badge--interview { color: #fbbf24; border-color: rgb(var(--amber-rgb) / 0.5); background: rgb(var(--amber-rgb) / 0.1); }
 .badge--offer { color: var(--accent); border-color: rgb(var(--accent-rgb) / 0.45); background: rgb(var(--accent-rgb) / 0.09); }
 .badge--rejected { color: var(--red); border-color: rgb(var(--red-rgb) / 0.45); background: rgb(var(--red-rgb) / 0.09); }
+.badge--uni-pending { color: #fbbf24; border-color: rgb(var(--amber-rgb) / 0.5); background: rgb(var(--amber-rgb) / 0.1); }
+.badge--uni-done { color: var(--blue); border-color: rgb(var(--blue-rgb) / 0.45); background: rgb(var(--blue-rgb) / 0.09); }
+.badge--uni-submitted { color: var(--accent); border-color: rgb(var(--accent-rgb) / 0.45); background: rgb(var(--accent-rgb) / 0.09); }
 
 /* ================================ Modals =============================== */
 .modal-backdrop {
@@ -1318,6 +1447,11 @@ a { color: var(--accent); }
   }
   .column { scroll-snap-align: start; }
   .skeleton-grid { grid-template-columns: repeat(3, 84vw); }
+  .board--university { grid-template-columns: repeat(3, 84vw); }
+  .section-switcher { width: 100%; }
+  .section-switcher button { flex: 1 1 0; min-width: 0; padding-inline: 10px; }
+  .quick-add input { font-size: 16px; }
+  .today-chip { min-height: 44px; padding-inline: 12px; }
 
   .row { gap: 10px; padding: 13px 14px; }
   .row__main { flex-basis: 100%; }
