@@ -9,6 +9,7 @@ import {
   MailCheck,
   Moon,
   RotateCcw,
+  Trash2,
   Sun,
 } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
@@ -77,6 +78,13 @@ export default function App() {
     authCallbackIntent?.kind === 'error',
   );
   const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
+  // Destructive actions always confirm first (HCI: error prevention),
+  // with the item named so the user knows exactly what will go.
+  const [deleteConfirm, setDeleteConfirm] = useState<{
+    title: string;
+    body: string;
+    onConfirm: () => void;
+  } | null>(null);
   const [modal, setModal] = useState<{
     initial: Application | null;
     defaultStatus: Status;
@@ -111,6 +119,18 @@ export default function App() {
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute('content', theme === 'dark' ? '#070d12' : '#f6faf7');
   }, [theme]);
+
+  useEffect(() => {
+    if (!signOutConfirmOpen && !deleteConfirm) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSignOutConfirmOpen(false);
+        setDeleteConfirm(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [signOutConfirmOpen, deleteConfirm]);
 
   useEffect(() => {
     document.documentElement.dataset.accent = accent;
@@ -418,11 +438,15 @@ export default function App() {
     }
   };
 
-  const handleDelete = async (application: Application) => {
-    const confirmed = window.confirm(
-      `Delete the ${application.role} application at ${application.company}?`,
-    );
-    if (!confirmed) return;
+  const handleDelete = (application: Application) => {
+    setDeleteConfirm({
+      title: `Delete ${application.company}?`,
+      body: `The ${application.role} application at ${application.company} will be removed permanently. This cannot be undone.`,
+      onConfirm: () => void performDelete(application),
+    });
+  };
+
+  const performDelete = async (application: Application) => {
     setApplications((prev) => prev.filter((a) => a.id !== application.id));
     try {
       await storeRef.current.remove(application.id);
@@ -495,9 +519,15 @@ export default function App() {
     }
   };
 
-  const handleDeleteTask = async (task: UniversityTask) => {
-    const confirmed = window.confirm(`Delete the task "${task.title}"?`);
-    if (!confirmed) return;
+  const handleDeleteTask = (task: UniversityTask) => {
+    setDeleteConfirm({
+      title: 'Delete this task?',
+      body: `"${task.title}" will be removed permanently. This cannot be undone.`,
+      onConfirm: () => void performDeleteTask(task),
+    });
+  };
+
+  const performDeleteTask = async (task: UniversityTask) => {
     setTasks((prev) => prev.filter((t) => t.id !== task.id));
     try {
       await taskStoreRef.current.remove(task.id);
@@ -586,7 +616,8 @@ export default function App() {
                 key={a}
                 type="button"
                 className={`a-${a}${accent === a ? ' is-active' : ''}`}
-                aria-label={`${a} accent`}
+                aria-label={`${a} accent colour`}
+                title={`${a[0].toUpperCase()}${a.slice(1)} accent colour`}
                 aria-pressed={accent === a}
                 onClick={() => setAccent(a)}
               />
@@ -597,6 +628,7 @@ export default function App() {
               type="button"
               className={theme === 'light' ? 'is-active' : ''}
               aria-label="Light theme"
+              title="Light theme"
               aria-pressed={theme === 'light'}
               onClick={() => setTheme('light')}
             >
@@ -606,6 +638,7 @@ export default function App() {
               type="button"
               className={theme === 'dark' ? 'is-active' : ''}
               aria-label="Dark theme"
+              title="Dark theme"
               aria-pressed={theme === 'dark'}
               onClick={() => setTheme('dark')}
             >
@@ -888,6 +921,49 @@ export default function App() {
                 onClick={() => void signOut()}
               >
                 <LogOut size={15} /> Sign out
+              </button>
+            </footer>
+          </div>
+        </div>
+      )}
+
+      {deleteConfirm && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => setDeleteConfirm(null)}
+        >
+          <div
+            className="modal modal--narrow confirm-dialog"
+            role="alertdialog"
+            aria-modal="true"
+            aria-label={deleteConfirm.title}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <span className="confirm-dialog__icon confirm-dialog__icon--danger" aria-hidden="true">
+              <Trash2 size={24} />
+            </span>
+            <h2>{deleteConfirm.title}</h2>
+            <p>{deleteConfirm.body}</p>
+            <footer className="form__actions">
+              <button
+                type="button"
+                className="btn btn--ghost"
+                autoFocus
+                onClick={() => setDeleteConfirm(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn--danger"
+                onClick={() => {
+                  const { onConfirm } = deleteConfirm;
+                  setDeleteConfirm(null);
+                  onConfirm();
+                }}
+              >
+                <Trash2 size={15} /> Delete
               </button>
             </footer>
           </div>
