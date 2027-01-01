@@ -34,6 +34,11 @@ const FEATURES = [
     text: 'See how many applications turned into interviews and offers, and whether your CV is actually working.',
   },
   {
+    icon: BriefcaseBusiness,
+    title: 'University section',
+    text: 'Assignments, labs and tests on their own Pending, Done, Submitted board — with the same deadline reminders.',
+  },
+  {
     icon: ShieldCheck,
     title: 'Private by design',
     text: 'Sign in with a 6-digit email OTP code — no password. Postgres row-level security means your tracker is visible to you alone.',
@@ -86,27 +91,27 @@ export default function Landing({ onTryDemo, onSignIn }: Props) {
     <main className="landing">
       <section className="hero">
         <p className="hero__eyebrow reveal" style={delay(0)}>
-          <BriefcaseBusiness size={15} /> For developers on the hunt
+          ⚡ Your Productivity Hub
         </p>
         <h1 className="hero__title reveal" style={delay(70)}>
-          Every application.
-          <br />
-          <span className="hero__accent">One board. Zero chaos.</span>
+          Track. Organize. <span className="hero__accent">Achieve.</span>
         </h1>
         <p className="hero__sub reveal" style={delay(140)}>
-          DevHire tracks your job hunt from wishlist to offer — deadlines,
-          contacts, notes and response-rate stats in one place, instead of
-          scattered across email threads, screenshots and sticky notes.
+          Whether you're a student, teacher, or professional — DevHire helps
+          you stay on top of job applications, assignments, and deadlines,
+          all in one place.
         </p>
         <div className="hero__actions reveal" style={delay(210)}>
-          <button type="button" className="btn btn--primary btn--lg" onClick={onTryDemo}>
-            Try the demo <ArrowRight size={18} />
+          <button
+            type="button"
+            className="btn btn--primary btn--lg"
+            onClick={isSupabaseConfigured ? onSignIn : onTryDemo}
+          >
+            Get Started Free <ArrowRight size={18} />
           </button>
-          {isSupabaseConfigured && (
-            <button type="button" className="btn btn--ghost btn--lg" onClick={onSignIn}>
-              <LogIn size={18} /> Sign in
-            </button>
-          )}
+          <button type="button" className="btn btn--ghost btn--lg" onClick={onTryDemo}>
+            <LogIn size={18} /> Try the demo
+          </button>
         </div>
         <p className="hero__note reveal" style={delay(280)}>
           <strong>Demo opens instantly</strong> with sample data — no sign-up,
@@ -119,14 +124,14 @@ export default function Landing({ onTryDemo, onSignIn }: Props) {
             <BellRing size={15} /> Interview on Friday
           </span>
           <span className="preview__badge preview__badge--rate">
-            <Trophy size={15} /> 57% response rate
+            <Trophy size={15} /> Deadline reminders by email
           </span>
           <div className="preview__window">
             <div className="preview__bar">
               <i />
               <i />
               <i />
-              <span>devhire — your pipeline</span>
+              <span>devhire — sample board</span>
             </div>
             <div className="preview__board">
               {PREVIEW.map((col) => (

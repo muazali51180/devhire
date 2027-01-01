@@ -39,7 +39,9 @@ function friendlyError(message: string, context: 'send' | 'verify'): string {
  * email is opened on a different device than the browser.
  */
 export default function AuthModal({ onClose }: Props) {
+  const [mode, setMode] = useState<'signin' | 'create'>('signin');
   const [step, setStep] = useState<'email' | 'code'>('email');
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [digits, setDigits] = useState<string[]>(Array(CODE_LENGTH).fill(''));
   const [sending, setSending] = useState(false);
@@ -68,7 +70,12 @@ export default function AuthModal({ onClose }: Props) {
     setNotice('');
     const { error: authError } = await supabase.auth.signInWithOtp({
       email: email.trim(),
-      options: { shouldCreateUser: true },
+      options: {
+        shouldCreateUser: true,
+        ...(mode === 'create' && name.trim()
+          ? { data: { full_name: name.trim() } }
+          : {}),
+      },
     });
     setSending(false);
     if (authError) {
@@ -173,11 +180,11 @@ export default function AuthModal({ onClose }: Props) {
         className="modal modal--narrow"
         role="dialog"
         aria-modal="true"
-        aria-label="Sign in"
+        aria-label="Sign in or create account"
         onClick={(event) => event.stopPropagation()}
       >
         <header className="modal__head">
-          <h2>Sign in to DevHire</h2>
+          <h2>{mode === 'create' ? 'Create your account' : 'Sign in to DevHire'}</h2>
           <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
             <X size={18} />
           </button>
@@ -185,11 +192,32 @@ export default function AuthModal({ onClose }: Props) {
 
         {step === 'email' ? (
           <form className="form" onSubmit={handleEmailSubmit}>
+            <div className="auth-tabs" role="tablist" aria-label="Account">
+              <button type="button" role="tab" aria-selected={mode === 'signin'} className={mode === 'signin' ? 'is-active' : ''} onClick={() => setMode('signin')}>
+                Sign in
+              </button>
+              <button type="button" role="tab" aria-selected={mode === 'create'} className={mode === 'create' ? 'is-active' : ''} onClick={() => setMode('create')}>
+                Create account
+              </button>
+            </div>
             <p className="auth-intro">
-              No password needed. Enter your email and we will send you a
-              6-digit sign-in code. Your tracker is private — row-level
-              security means only you can see your applications.
+              No password needed. We will email you a 6-digit code. Your
+              tracker is private — only you can see your applications and tasks.
             </p>
+            {mode === 'create' && (
+              <label className="field">
+                <span>Full name</span>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Your name"
+                  autoComplete="name"
+                  autoFocus
+                  required
+                />
+              </label>
+            )}
             <label className="field">
               <span>Email</span>
               <input
@@ -198,7 +226,7 @@ export default function AuthModal({ onClose }: Props) {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
                 autoComplete="email"
-                autoFocus
+                autoFocus={mode === 'signin'}
                 required
               />
             </label>
@@ -208,7 +236,7 @@ export default function AuthModal({ onClose }: Props) {
                 Cancel
               </button>
               <button type="submit" className="btn btn--primary" disabled={sending}>
-                {sending ? 'Sending…' : 'Email me a code'}
+                {sending ? 'Sending…' : mode === 'create' ? 'Create account — email me a code' : 'Email me a code'}
               </button>
             </footer>
           </form>
