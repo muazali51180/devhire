@@ -1,11 +1,14 @@
+import type { CSSProperties } from 'react';
 import {
   AlarmClock,
   ArrowRight,
   BarChart3,
+  BellRing,
   BriefcaseBusiness,
   KanbanSquare,
   LogIn,
   ShieldCheck,
+  Trophy,
 } from 'lucide-react';
 import { isSupabaseConfigured } from '../lib/supabase';
 
@@ -23,7 +26,7 @@ const FEATURES = [
   {
     icon: AlarmClock,
     title: 'Deadline reminders',
-    text: 'Due-soon and overdue deadlines are highlighted automatically, so a closing listing never slips past you.',
+    text: 'Due-soon and overdue deadlines are highlighted automatically, and we email you the day before — so a closing listing never slips past you.',
   },
   {
     icon: BarChart3,
@@ -37,24 +40,65 @@ const FEATURES = [
   },
 ];
 
+/** Static mini-board shown in the hero so visitors see the product instantly. */
+const PREVIEW: Array<{
+  status: string;
+  label: string;
+  cards: Array<{ company: string; role: string; tag?: string; offer?: boolean }>;
+}> = [
+  {
+    status: 'wishlist',
+    label: 'Wishlist',
+    cards: [
+      { company: 'PixelForge', role: 'Frontend Intern' },
+      { company: 'CloudNine', role: 'React Developer' },
+    ],
+  },
+  {
+    status: 'applied',
+    label: 'Applied',
+    cards: [
+      { company: 'Najoomi', role: 'Software Intern', tag: 'Deadline tomorrow' },
+      { company: 'Buggcy', role: 'Full Stack Intern' },
+    ],
+  },
+  {
+    status: 'interview',
+    label: 'Interview',
+    cards: [{ company: 'DataNest', role: 'Junior Developer', tag: 'Round 2 · Fri' }],
+  },
+  {
+    status: 'offer',
+    label: 'Offer',
+    cards: [{ company: 'WebWorks', role: 'React Intern', tag: 'Offer received', offer: true }],
+  },
+  {
+    status: 'rejected',
+    label: 'Rejected',
+    cards: [{ company: 'OldCorp', role: 'Web Developer' }],
+  },
+];
+
+const delay = (ms: number): CSSProperties => ({ '--d': `${ms}ms` }) as CSSProperties;
+
 export default function Landing({ onTryDemo, onSignIn }: Props) {
   return (
     <main className="landing">
       <section className="hero">
-        <p className="hero__eyebrow">
+        <p className="hero__eyebrow reveal" style={delay(0)}>
           <BriefcaseBusiness size={15} /> For developers on the hunt
         </p>
-        <h1 className="hero__title">
+        <h1 className="hero__title reveal" style={delay(70)}>
           Every application.
           <br />
           <span className="hero__accent">One board. Zero chaos.</span>
         </h1>
-        <p className="hero__sub">
+        <p className="hero__sub reveal" style={delay(140)}>
           DevHire tracks your job hunt from wishlist to offer — deadlines,
           contacts, notes and response-rate stats in one place, instead of
           scattered across email threads, screenshots and sticky notes.
         </p>
-        <div className="hero__actions">
+        <div className="hero__actions reveal" style={delay(210)}>
           <button type="button" className="btn btn--primary btn--lg" onClick={onTryDemo}>
             Try the demo <ArrowRight size={18} />
           </button>
@@ -64,15 +108,50 @@ export default function Landing({ onTryDemo, onSignIn }: Props) {
             </button>
           )}
         </div>
-        <p className="hero__note">
-          Demo opens instantly with sample data — no sign-up, nothing to install.
+        <p className="hero__note reveal" style={delay(280)}>
+          <strong>Demo opens instantly</strong> with sample data — no sign-up,
+          nothing to install.
         </p>
+
+        <div className="preview reveal" style={delay(360)} aria-hidden="true">
+          <div className="preview__glow" />
+          <span className="preview__badge preview__badge--interview">
+            <BellRing size={15} /> Interview on Friday
+          </span>
+          <span className="preview__badge preview__badge--rate">
+            <Trophy size={15} /> 57% response rate
+          </span>
+          <div className="preview__window">
+            <div className="preview__bar">
+              <i />
+              <i />
+              <i />
+              <span>devhire — your pipeline</span>
+            </div>
+            <div className="preview__board">
+              {PREVIEW.map((col) => (
+                <div key={col.status} className={`preview__col preview__col--${col.status}`}>
+                  <h3>{col.label}</h3>
+                  {col.cards.map((card) => (
+                    <div key={card.company} className="preview__card">
+                      <b>{card.company}</b>
+                      <small>{card.role}</small>
+                      {card.tag && <em className={card.offer ? 'is-offer' : ''}>{card.tag}</em>}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       </section>
 
       <section className="features" aria-label="Features">
-        {FEATURES.map((feature) => (
-          <article key={feature.title} className="feature">
-            <feature.icon size={22} className="feature__icon" />
+        {FEATURES.map((feature, i) => (
+          <article key={feature.title} className="feature reveal" style={delay(120 + i * 80)}>
+            <span className="feature__chip">
+              <feature.icon size={22} />
+            </span>
             <h2>{feature.title}</h2>
             <p>{feature.text}</p>
           </article>

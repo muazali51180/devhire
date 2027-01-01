@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   AlarmClock,
   Banknote,
@@ -21,21 +22,29 @@ interface Props {
 
 export default function ApplicationCard({ application, onEdit, onDelete, onDragStart }: Props) {
   const state = deadlineState(application.deadline, application.status);
+  const [dragging, setDragging] = useState(false);
 
   return (
     <article
-      className={`card card--${application.status}`}
+      className={`card card--${application.status}${dragging ? ' is-dragging' : ''}`}
       draggable
+      onDragEnd={() => setDragging(false)}
       onDragStart={(event) => {
+        setDragging(true);
         event.dataTransfer.setData('text/plain', application.id);
         event.dataTransfer.effectAllowed = 'move';
         onDragStart(application.id);
       }}
     >
       <header className="card__head">
-        <div>
-          <h3 className="card__company">{application.company}</h3>
-          <p className="card__role">{application.role}</p>
+        <div className="card__title">
+          <span className="card__avatar" aria-hidden="true">
+            {application.company.trim().charAt(0).toUpperCase() || '?'}
+          </span>
+          <div>
+            <h3 className="card__company">{application.company}</h3>
+            <p className="card__role">{application.role}</p>
+          </div>
         </div>
         <div className="card__actions">
           <button
@@ -59,27 +68,31 @@ export default function ApplicationCard({ application, onEdit, onDelete, onDragS
 
       <ul className="card__meta">
         <li>
-          <MapPin size={13} /> {application.location || '—'} ·{' '}
-          {WORK_TYPE_LABELS[application.workType]}
+          <MapPin size={13} /> <span>{application.location || '—'} ·{' '}
+          {WORK_TYPE_LABELS[application.workType]}</span>
         </li>
         {application.salary && (
           <li>
-            <Banknote size={13} /> {application.salary}
+            <Banknote size={13} /> <span>{application.salary}</span>
           </li>
         )}
         {application.appliedDate && (
           <li>
-            <CalendarCheck size={13} /> Applied {formatDate(application.appliedDate)}
+            <CalendarCheck size={13} /> <span>Applied {formatDate(application.appliedDate)}</span>
           </li>
         )}
         {application.contact && (
           <li>
-            <UserRound size={13} /> {application.contact}
+            <UserRound size={13} /> <span>{application.contact}</span>
           </li>
         )}
       </ul>
 
-      {application.notes && <p className="card__notes">{application.notes}</p>}
+      {application.notes && (
+        <p className="card__notes">
+          <span>{application.notes}</span>
+        </p>
+      )}
 
       <footer className="card__foot">
         {application.deadline ? (

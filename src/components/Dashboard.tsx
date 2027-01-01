@@ -7,8 +7,11 @@ import {
   MessagesSquare,
   Percent,
   Plus,
+  Inbox,
   Search,
+  SearchX,
   Trophy,
+  X,
 } from 'lucide-react';
 import type { Application, SortKey, Status, WorkType } from '../types';
 import { SORT_LABELS, STATUSES, STATUS_LABELS, WORK_TYPES, WORK_TYPE_LABELS } from '../types';
@@ -100,7 +103,9 @@ export default function Dashboard({
       <section className="stats" aria-label="Application statistics">
         {statCards.map((stat) => (
           <article key={stat.label} className={`stat${stat.alert ? ' stat--alert' : ''}`}>
-            <stat.icon size={18} className="stat__icon" />
+            <span className="stat__chip">
+              <stat.icon size={18} />
+            </span>
             <p className="stat__value">{stat.value}</p>
             <p className="stat__label">{stat.label}</p>
           </article>
@@ -116,6 +121,16 @@ export default function Dashboard({
             placeholder="Search company, role, notes…"
             aria-label="Search applications"
           />
+          {query && (
+            <button
+              type="button"
+              className="icon-btn search__clear"
+              aria-label="Clear search"
+              onClick={() => setQuery('')}
+            >
+              <X size={16} />
+            </button>
+          )}
         </label>
         <select
           value={statusFilter}
@@ -176,17 +191,44 @@ export default function Dashboard({
       </section>
 
       {loading ? (
-        <p className="empty">Loading your applications…</p>
+        <div className="skeleton-grid" aria-busy="true">
+          <span className="sr-only">Loading your applications…</span>
+          {STATUSES.map((status) => (
+            <div key={status} className="skeleton-col" aria-hidden="true">
+              <div className="skeleton skeleton--head" />
+              <div className="skeleton skeleton--card" />
+              <div className="skeleton skeleton--card" />
+            </div>
+          ))}
+        </div>
       ) : visible.length === 0 ? (
         <div className="empty">
+          <span className="empty__icon">
+            {applications.length === 0 ? <Inbox size={30} /> : <SearchX size={30} />}
+          </span>
+          <h2>
+            {applications.length === 0 ? 'Your pipeline is empty' : 'No matches found'}
+          </h2>
           <p>
             {applications.length === 0
-              ? 'No applications yet. Add the first one and start your pipeline.'
-              : 'Nothing matches those filters. Try clearing the search.'}
+              ? 'Add your first application and start tracking it from wishlist to offer.'
+              : 'Nothing matches those filters. Try a different search or clear them all.'}
           </p>
-          {applications.length === 0 && (
+          {applications.length === 0 ? (
             <button type="button" className="btn btn--primary" onClick={() => onAdd('wishlist')}>
               <Plus size={16} /> Add application
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn--ghost"
+              onClick={() => {
+                setQuery('');
+                setStatusFilter('all');
+                setTypeFilter('all');
+              }}
+            >
+              <X size={16} /> Clear search & filters
             </button>
           )}
         </div>
@@ -243,14 +285,19 @@ export default function Dashboard({
           {visible.map((application) => {
             const state = deadlineState(application.deadline, application.status);
             return (
-              <article key={application.id} className="row">
+              <article key={application.id} className={`row row--${application.status}`}>
                 <div className="row__main">
+                  <span className="card__avatar" aria-hidden="true">
+                    {application.company.trim().charAt(0).toUpperCase() || '?'}
+                  </span>
+                  <div className="row__text">
                   <h3>{application.company}</h3>
                   <p>
                     {application.role} · {application.location} ·{' '}
                     {WORK_TYPE_LABELS[application.workType]}
                     {application.salary ? ` · ${application.salary}` : ''}
                   </p>
+                  </div>
                 </div>
                 <span className={`badge badge--${application.status}`}>
                   {STATUS_LABELS[application.status]}
