@@ -68,6 +68,7 @@ export default function App() {
     defaultStatus: UniversityStatus;
   } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [liveConnected, setLiveConnected] = useState(false);
   const [toast, setToast] = useState('');
   const toastTimer = useRef<number | undefined>(undefined);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -214,6 +215,108 @@ export default function App() {
     // `mode` is intentionally not a dependency: this reacts to auth changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, demoStore, demoTaskStore, loadAll]);
+
+  /* ------------------------- Realtime live updates ------------------------ */
+  // In account mode, listen for changes to this user's rows (e.g. Muse adds
+  // a Moellim task, or the user edits on another device) and reload just
+  // that section — debounced, and deferred while a modal is open or a card
+  // is being dragged so the UI never jumps under the user's hands.
+  const modalOpenRef = useRef(false);
+  modalOpenRef.current = modal !== null || taskModal !== null;
+  const draggingRef = useRef(false);
+  const pendingReloadRef = useRef<{ applications: boolean; tasks: boolean }>({
+    applications: false,
+    tasks: false,
+  });
+  const reloadTimersRef = useRef<{ applications?: number; tasks?: number }>({});
+
+  const flushPendingReloads = useCallback(() => {
+    if (modalOpenRef.current || draggingRef.current) return;
+    const pending = pendingReloadRef.current;
+    if (pending.applications) {
+      pending.applications = false;
+      void reloadApplications();
+    }
+    if (pending.tasks) {
+      pending.tasks = false;
+      void reloadTasks();
+    }
+  }, [reloadApplications, reloadTasks]);
+
+  const scheduleReload = useCallback(
+    (which: 'applications' | 'tasks') => {
+      window.clearTimeout(reloadTimersRef.current[which]);
+      reloadTimersRef.current[which] = window.setTimeout(() => {
+        pendingReloadRef.current[which] = true;
+        flushPendingReloads();
+      }, 400);
+    },
+    [flushPendingReloads],
+  );
+
+  // Flush deferred reloads when a modal closes.
+  useEffect(() => {
+    if (!modal && !taskModal) flushPendingReloads();
+  }, [modal, taskModal, flushPendingReloads]);
+
+  useEffect(() => {
+    const onDragStart = () => {
+      draggingRef.current = true;
+    };
+    const onDragEnd = () => {
+      draggingRef.current = false;
+      flushPendingReloads();
+    };
+    document.addEventListener('dragstart', onDragStart);
+    document.addEventListener('dragend', onDragEnd);
+    document.addEventListener('drop', onDragEnd);
+    return () => {
+      document.removeEventListener('dragstart', onDragStart);
+      document.removeEventListener('dragend', onDragEnd);
+      document.removeEventListener('drop', onDragEnd);
+    };
+  }, [flushPendingReloads]);
+
+  useEffect(() => {
+    if (!supabase || !user) {
+      setLiveConnected(false);
+      return;
+    }
+    const client = supabase;
+    const channel = client
+      .channel(`devhire-live-${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'applications',
+          filter: `owner_id=eq.${user.id}`,
+        },
+        () => scheduleReload('applications'),
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'university_tasks',
+          filter: `owner_id=eq.${user.id}`,
+        },
+        () => scheduleReload('tasks'),
+      )
+      .subscribe((status) => {
+        // Errors are silent: the app works fine without realtime.
+        setLiveConnected(status === 'SUBSCRIBED');
+      });
+    return () => {
+      setLiveConnected(false);
+      window.clearTimeout(reloadTimersRef.current.applications);
+      window.clearTimeout(reloadTimersRef.current.tasks);
+      pendingReloadRef.current = { applications: false, tasks: false };
+      void client.removeChannel(channel);
+    };
+  }, [user, scheduleReload]);
 
   const enterDemo = () => {
     storeRef.current = demoStore;
@@ -489,6 +592,14 @@ export default function App() {
           {mode === 'account' && user && (
             <>
               <span className="mode-pill">{user.email}</span>
+              {liveConnected && (
+                <span
+                  className="mode-pill mode-pill--live"
+                  title="Live updates on — changes from other devices appear automatically"
+                >
+                  <span className="live-dot" aria-hidden="true" /> Live
+                </span>
+              )}
               <span
                 className="mode-pill mode-pill--reminders"
                 title="We email you at 9:00 AM PKT the day before an application or university deadline"
