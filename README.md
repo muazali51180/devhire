@@ -1,2 +1,136 @@
-# devhire
-Job application tracker with Kanban board, deadline reminders and Supabase sync — React + TypeScript
+# DevHire — Job Application Tracker
+
+**Live demo:** https://muazali51180.github.io/devhire/ — opens instantly in demo mode, no sign-up needed.
+
+DevHire tracks a developer's job hunt from wishlist to offer: a Kanban pipeline
+(Wishlist → Applied → Interview → Offer → Rejected), deadline reminders,
+search/filter/sort, and response-rate stats — instead of scattered email
+threads, screenshots and sticky notes.
+
+Built by [Muaz Ali](https://muaz-ali-portfolio.vercel.app), full-stack developer
+in Lahore, while applying for paid remote internships himself. It is a real
+tool for a real hunt, not a tutorial clone.
+
+![DevHire dashboard](docs/screenshots/dashboard.png)
+<!-- Screenshot placeholder: add docs/screenshots/dashboard.png and docs/screenshots/board.png -->
+
+## Features
+
+- **Instant demo mode** — seeded with a realistic remote-internship hunt
+  (relative dates, so due-soon/overdue highlights always show), saved to
+  `localStorage`, resettable in one click. Zero setup for anyone reviewing it.
+- **Pipeline board + list view** — drag cards between status columns, or
+  switch to a compact list. Fully responsive; columns snap-scroll on mobile.
+- **Full application records** — company, role, location, work type
+  (remote/hybrid/on-site), salary/stipend, listing link, deadline, applied
+  date, status, contact and notes.
+- **Deadline intelligence** — overdue and due-within-3-days deadlines are
+  highlighted on cards, in the list, and counted in the stats bar. Only
+  wishlist/applied items can go overdue; once you are interviewing, the
+  application deadline stops mattering.
+- **Stats that answer "is my CV working?"** — total applications, interviews,
+  offers, response rate (share of submitted applications that got any reply)
+  and urgent deadlines.
+- **Search, filter, sort** — by text, status and work type; sort by deadline,
+  applied date, recency or company.
+- **Real accounts with Supabase** — passwordless magic-link sign-in, Postgres
+  storage, and row-level security so every user only ever sees their own rows.
+
+## Case study
+
+### Problem
+
+Applying for internships means juggling dozens of listings across LinkedIn,
+Rozee, company career pages and email. Deadlines live in screenshots,
+follow-ups live in memory, and there is no honest answer to "how many of my
+applications actually got a response?" Spreadsheets work until they don't —
+no status pipeline, no deadline highlighting, painful on a phone.
+
+### Solution
+
+A focused tracker with exactly the five stages a real hunt moves through.
+The board makes the pipeline visible at a glance; deadline states surface
+what needs action today; the response-rate stat turns the hunt into a
+feedback loop for improving the CV and application quality. Demo mode means
+an employer can evaluate the whole product in ten seconds without creating
+an account — the same showcase pattern used in
+[Match Wallet](https://muazali51180.github.io/match-wallet/).
+
+### Architecture
+
+```
+React 19 + TypeScript (strict) + Vite
+├── src/components/   Landing, Dashboard (board/list), cards, modals
+├── src/lib/store.ts  One ApplicationStore interface, two backends
+│   ├── DemoStore       seeded data + localStorage
+│   └── SupabaseStore   Postgres via @supabase/supabase-js
+├── src/lib/stats.ts  response rate, urgent deadlines (pure, testable)
+├── src/lib/dates.ts  deadline states: overdue / due-soon / upcoming
+└── supabase/schema.sql  applications table + owner-only RLS policies
+```
+
+Deployed as a static site to GitHub Pages via GitHub Actions
+(`.github/workflows/pages.yml`): every push to `main` type-checks, builds
+with Vite (base `/devhire/`) and publishes `dist/`.
+
+### Key decisions
+
+- **Demo-first, account-optional.** The UI talks to an `ApplicationStore`
+  interface and never knows which backend is active. With no Supabase
+  config, the app is fully functional on seeded local data; add config and
+  sign-in appears, with the same UI on real Postgres rows.
+- **Runtime config, not build-time secrets.** `public/config.js` is loaded
+  before the app bundle, so the deployed build can be pointed at a Supabase
+  project without rebuilding. The anon key is safe to expose — RLS is the
+  security boundary, and there are deliberately **no** public/anon policies:
+  application data is personal.
+- **Passwordless auth.** Magic-link email sign-in via Supabase Auth — no
+  passwords to store, hash or leak, and no sign-up form friction.
+- **Salary as free text.** Real listings say "PKR 35,000–50,000/month",
+  "$300/month" or nothing at all. A numeric field would force fake
+  precision; text keeps the record honest.
+- **Relative seed dates.** Demo deadlines are generated from today, so the
+  overdue/due-soon states demonstrate themselves whenever the demo is
+  opened, instead of rotting into all-overdue within a month.
+- **No UI framework.** Hand-written CSS with custom properties — dark theme,
+  mobile-first, ~11 KB. The whole app ships at ~140 KB gzipped including
+  Supabase and icons.
+
+## Tech stack
+
+React · TypeScript · Vite · Supabase (Postgres + Auth + RLS) · Lucide icons ·
+GitHub Pages + GitHub Actions
+
+## Run locally
+
+```bash
+npm install
+npm run dev        # http://localhost:5173/devhire/
+npm run build      # type-check + production build to dist/
+npm run preview    # preview the production build
+```
+
+Demo mode works out of the box — no environment variables needed.
+
+## Connect a real Supabase backend
+
+1. Create a free project at [supabase.com](https://supabase.com).
+2. Open **SQL Editor**, paste [`supabase/schema.sql`](supabase/schema.sql), run it.
+3. In **Authentication → URL Configuration**, add your site URL
+   (e.g. `https://muazali51180.github.io/devhire/`) as a redirect URL so
+   magic links land back on the app.
+4. Copy the Project URL and anon (publishable) key from
+   **Settings → API** into [`public/config.js`](public/config.js).
+
+Reload — a **Sign in** button appears, and signed-in users get their own
+private tracker synced to Postgres. (Build-time alternative:
+`VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` environment variables.)
+
+## Deploy
+
+Push to `main` on GitHub with **Settings → Pages → Source: GitHub Actions**
+enabled. The included workflow builds and deploys automatically.
+
+## License
+
+[MIT](LICENSE) © 2026 Muaz Ali
