@@ -33,8 +33,9 @@ tool for a real hunt, not a tutorial clone.
   and urgent deadlines.
 - **Search, filter, sort** — by text, status and work type; sort by deadline,
   applied date, recency or company.
-- **Real accounts with Supabase** — passwordless magic-link sign-in, Postgres
-  storage, and row-level security so every user only ever sees their own rows.
+- **Real accounts with Supabase** — passwordless 6-digit email OTP sign-in
+  (enter email, type the code), Postgres storage, and row-level security so
+  every user only ever sees their own rows.
 - **Email deadline reminders** — a Supabase Edge Function + `pg_cron` job
   emails you at 9:00 AM PKT the day before any wishlist/applied deadline,
   so a closing date never slips past unnoticed. Setup below.
@@ -89,8 +90,10 @@ with Vite (base `/devhire/`) and publishes `dist/`.
   project without rebuilding. The anon key is safe to expose — RLS is the
   security boundary, and there are deliberately **no** public/anon policies:
   application data is personal.
-- **Passwordless auth.** Magic-link email sign-in via Supabase Auth — no
-  passwords to store, hash or leak, and no sign-up form friction.
+- **Passwordless auth.** 6-digit email OTP codes via Supabase Auth — no
+  passwords to store, hash or leak, no sign-up form friction, and the code
+  works even when the email is opened on a different device than the
+  browser (unlike a magic link).
 - **Salary as free text.** Real listings say "PKR 35,000–50,000/month",
   "$300/month" or nothing at all. A numeric field would force fake
   precision; text keeps the record honest.
@@ -121,10 +124,33 @@ Demo mode works out of the box — no environment variables needed.
 
 1. Create a free project at [supabase.com](https://supabase.com).
 2. Open **SQL Editor**, paste [`supabase/schema.sql`](supabase/schema.sql), run it.
-3. In **Authentication → URL Configuration**, add your site URL
-   (e.g. `https://muazali51180.github.io/devhire/`) as a redirect URL so
-   magic links land back on the app.
-4. Copy the Project URL and anon (publishable) key from
+3. **Email OTP template** — sign-in uses a 6-digit code, not a link. In
+   **Authentication → Email Templates → Magic Link**, make sure the template
+   body includes the code token, e.g.:
+
+   ```html
+   <h2>Your DevHire sign-in code</h2>
+   <p>Enter this 6-digit code to sign in:</p>
+   <p style="font-size:28px;font-weight:bold;letter-spacing:4px">{{ .Token }}</p>
+   <p>The code expires soon. If you did not request it, ignore this email.</p>
+   ```
+
+   Without `{{ .Token }}` in the template, Supabase emails a link instead of
+   a code and the OTP screen cannot be completed. (Optionally set the
+   template subject to "Your DevHire sign-in code".)
+4. **Custom SMTP (recommended)** — Supabase's built-in email sender is
+   heavily rate-limited ("email rate limit exceeded" after a few sends).
+   In **Authentication → SMTP Settings**, enable custom SMTP with
+   [Resend](https://resend.com): host `smtp.resend.com`, port `465`,
+   username `resend`, password = your Resend API key, sender email
+   `onboarding@resend.dev` (or an address on your verified domain), sender
+   name `DevHire`. Note: until you verify a domain in Resend, it can only
+   send to the email address you signed up to Resend with.
+5. In **Authentication → URL Configuration**, set the Site URL to your site
+   (e.g. `https://muazali51180.github.io/devhire/`). No redirect URL is
+   needed for OTP codes, but keeping the site URL correct avoids stale
+   localhost links in auth emails.
+6. Copy the Project URL and anon (publishable) key from
    **Settings → API** into [`public/config.js`](public/config.js).
 
 Reload — a **Sign in** button appears, and signed-in users get their own
