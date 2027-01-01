@@ -7,7 +7,9 @@ import {
   LogIn,
   LogOut,
   MailCheck,
+  Moon,
   RotateCcw,
+  Sun,
 } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import type {
@@ -67,6 +69,32 @@ export default function App() {
   const [toast, setToast] = useState('');
   const toastTimer = useRef<number | undefined>(undefined);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    const saved = localStorage.getItem('devhire.theme');
+    if (saved === 'light' || saved === 'dark') return saved;
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  });
+  const [accent, setAccent] = useState<'green' | 'blue' | 'purple'>(() => {
+    const saved = localStorage.getItem('devhire.accent');
+    return saved === 'blue' || saved === 'purple' ? saved : 'green';
+  });
+  const [nameInput, setNameInput] = useState('');
+  const [nameDismissed, setNameDismissed] = useState(
+    () => localStorage.getItem('devhire.namePromptDismissed') === '1',
+  );
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('devhire.theme', theme);
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'dark' ? '#070d12' : '#f6faf7');
+  }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.dataset.accent = accent;
+    localStorage.setItem('devhire.accent', accent);
+  }, [accent]);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -364,6 +392,29 @@ export default function App() {
     }
   };
 
+  const fullName =
+    typeof user?.user_metadata?.full_name === 'string'
+      ? user.user_metadata.full_name.trim()
+      : '';
+  const firstName = fullName.split(/\s+/)[0] || '';
+  const initials = fullName
+    ? fullName.split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('')
+    : (user?.email?.[0]?.toUpperCase() ?? 'D');
+
+  const saveName = async () => {
+    const name = nameInput.trim();
+    if (!name || !supabase) return;
+    const { data, error: err } = await supabase.auth.updateUser({
+      data: { full_name: name },
+    });
+    if (err) {
+      setError(err.message);
+      return;
+    }
+    if (data.user) setUser(data.user);
+    showToast(`Nice to meet you, ${name.split(/\s+/)[0]}`);
+  };
+
   const signOut = async () => {
     await supabase?.auth.signOut();
   };
@@ -384,6 +435,38 @@ export default function App() {
         </button>
 
         <nav className="topbar__actions">
+          <span className="accent-picker" role="group" aria-label="Accent colour">
+            {(['green', 'blue', 'purple'] as const).map((a) => (
+              <button
+                key={a}
+                type="button"
+                className={`a-${a}${accent === a ? ' is-active' : ''}`}
+                aria-label={`${a} accent`}
+                aria-pressed={accent === a}
+                onClick={() => setAccent(a)}
+              />
+            ))}
+          </span>
+          <span className="theme-toggle" role="group" aria-label="Theme">
+            <button
+              type="button"
+              className={theme === 'light' ? 'is-active' : ''}
+              aria-label="Light theme"
+              aria-pressed={theme === 'light'}
+              onClick={() => setTheme('light')}
+            >
+              <Sun size={16} />
+            </button>
+            <button
+              type="button"
+              className={theme === 'dark' ? 'is-active' : ''}
+              aria-label="Dark theme"
+              aria-pressed={theme === 'dark'}
+              onClick={() => setTheme('dark')}
+            >
+              <Moon size={16} />
+            </button>
+          </span>
           {installPrompt && (
             <button type="button" className="btn btn--ghost btn--sm" onClick={installApp}>
               <Download size={14} /> Install app
@@ -433,6 +516,38 @@ export default function App() {
         <Landing onTryDemo={enterDemo} onSignIn={() => setAuthOpen(true)} />
       ) : (
         <>
+          <div className="greeting">
+            <span className="greeting__avatar" aria-hidden="true">{initials}</span>
+            <div>
+              <h1>{firstName ? `Welcome back, ${firstName}` : 'Welcome back'}</h1>
+              <p>Stay productive. Complete your goals.</p>
+            </div>
+          </div>
+          {mode === 'account' && user && !fullName && !nameDismissed && (
+            <div className="name-banner">
+              <p>Add your name so DevHire can greet you properly.</p>
+              <input
+                value={nameInput}
+                onChange={(e) => setNameInput(e.target.value)}
+                placeholder="Your full name"
+                autoComplete="name"
+                aria-label="Your full name"
+              />
+              <button type="button" className="btn btn--primary btn--sm" onClick={() => void saveName()}>
+                Save name
+              </button>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={() => {
+                  localStorage.setItem('devhire.namePromptDismissed', '1');
+                  setNameDismissed(true);
+                }}
+              >
+                Later
+              </button>
+            </div>
+          )}
           <div className="section-switcher" role="tablist" aria-label="Section">
             <button
               type="button"
