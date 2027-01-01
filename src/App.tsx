@@ -39,7 +39,7 @@ export default function App() {
     }
   }, []);
 
-  // Restore a Supabase session (e.g. arriving back from a magic link).
+  // Restore a persisted Supabase session (email OTP sign-in).
   useEffect(() => {
     if (!supabase) return;
     supabase.auth.getSession().then(({ data }) => {
