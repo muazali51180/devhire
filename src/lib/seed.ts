@@ -1,4 +1,4 @@
-import type { Application } from '../types';
+import type { Application, UniversityTask } from '../types';
 import { offsetISO } from './dates';
 
 /**
@@ -149,6 +149,96 @@ export function seedApplications(): Application[] {
         notes: 'ScoreMate and Petlino mentioned as Flutter proof. They asked for an APK link.',
       },
       9,
+    ),
+  ];
+}
+
+/**
+ * Demo university tasks: generic sample coursework, relative dates so
+ * overdue / due-soon highlights always demonstrate themselves. These are
+ * examples only — a signed-in account starts empty and holds real tasks.
+ */
+export function seedUniversityTasks(): UniversityTask[] {
+  const now = new Date().toISOString();
+  const make = (
+    partial: Partial<UniversityTask> & Pick<UniversityTask, 'title' | 'subject' | 'status'>,
+    index: number,
+  ): UniversityTask => ({
+    id: `demo-uni-${index + 1}`,
+    type: 'assignment',
+    deadline: '',
+    notes: '',
+    link: '',
+    createdAt: now,
+    updatedAt: now,
+    ...partial,
+  });
+
+  return [
+    make(
+      {
+        title: 'Lab Task 07 — CI pipeline report',
+        subject: 'DevOps and SRE',
+        type: 'lab',
+        deadline: offsetISO(2),
+        status: 'pending',
+        notes: 'Attach screenshots from your own PC run before uploading.',
+      },
+      0,
+    ),
+    make(
+      {
+        title: 'Assignment 02 — parser implementation',
+        subject: 'Compiler Construction',
+        type: 'assignment',
+        deadline: offsetISO(-1),
+        status: 'pending',
+        notes: 'Late submission allowed — upload today and note the reason.',
+      },
+      1,
+    ),
+    make(
+      {
+        title: 'Mid-semester competency test',
+        subject: 'National Skill Competency Test',
+        type: 'test',
+        deadline: offsetISO(9),
+        status: 'pending',
+        notes: 'Revise SQL injection and XSS labs the night before.',
+      },
+      2,
+    ),
+    make(
+      {
+        title: 'FYP-I proposal presentation slides',
+        subject: 'Final Year Project-I',
+        type: 'activity',
+        deadline: offsetISO(5),
+        status: 'done',
+        notes: 'Slides ready — just needs uploading to the portal.',
+      },
+      3,
+    ),
+    make(
+      {
+        title: 'Lab report — network scanning',
+        subject: 'Information Security',
+        type: 'lab',
+        deadline: offsetISO(-6),
+        status: 'submitted',
+        notes: 'Uploaded with screenshots. Waiting for grading.',
+      },
+      4,
+    ),
+    make(
+      {
+        title: 'Business model canvas activity',
+        subject: 'Technology Venture Development',
+        type: 'activity',
+        deadline: offsetISO(13),
+        status: 'pending',
+      },
+      5,
     ),
   ];
 }

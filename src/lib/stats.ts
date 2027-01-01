@@ -1,5 +1,5 @@
-import type { Application } from '../types';
-import { deadlineState } from './dates';
+import type { Application, UniversityTask } from '../types';
+import { daysUntil, deadlineState } from './dates';
 
 export interface DashboardStats {
   total: number;
@@ -34,4 +34,31 @@ export function computeStats(applications: Application[]): DashboardStats {
   }).length;
 
   return { total, interviews, offers, responseRate, urgentDeadlines };
+}
+
+export interface UniversityStats {
+  total: number;
+  pending: number;
+  /** Pending tasks due today or within the next 7 days. */
+  dueThisWeek: number;
+  submitted: number;
+  /** Pending tasks already past their deadline. */
+  overdue: number;
+}
+
+export function computeUniversityStats(tasks: UniversityTask[]): UniversityStats {
+  const pending = tasks.filter((t) => t.status === 'pending');
+  return {
+    total: tasks.length,
+    pending: pending.length,
+    dueThisWeek: pending.filter((t) => {
+      if (!t.deadline) return false;
+      const days = daysUntil(t.deadline);
+      return days >= 0 && days <= 7;
+    }).length,
+    submitted: tasks.filter((t) => t.status === 'submitted').length,
+    overdue: pending.filter(
+      (t) => deadlineState(t.deadline, t.status) === 'overdue',
+    ).length,
+  };
 }

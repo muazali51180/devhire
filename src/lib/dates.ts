@@ -41,13 +41,15 @@ export function formatDate(iso: string): string {
 export type DeadlineState = 'overdue' | 'due-soon' | 'upcoming' | 'none';
 
 /**
- * How urgent a deadline is. Only wishlist/applied applications can be
- * "overdue" — once you are interviewing, the application deadline no
- * longer matters.
+ * How urgent a deadline is. Only wishlist/applied applications and
+ * pending university tasks can be "overdue" — once you are interviewing
+ * (or the task is done/submitted), the deadline no longer matters.
  */
 export function deadlineState(deadline: string, status: string): DeadlineState {
   if (!deadline) return 'none';
-  if (status !== 'wishlist' && status !== 'applied') return 'upcoming';
+  if (status !== 'wishlist' && status !== 'applied' && status !== 'pending') {
+    return 'upcoming';
+  }
   const days = daysUntil(deadline);
   if (days < 0) return 'overdue';
   if (days <= 3) return 'due-soon';
