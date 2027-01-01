@@ -58,6 +58,11 @@ tool for a real hunt, not a tutorial clone.
 - **Quick add + Today strip** — type just a company or task title and press
   Enter (defaults filled in, edit details later); overdue / due-today /
   due-tomorrow counts across both sections filter the board in one tap.
+- **Realtime live updates** — in account mode the board subscribes to
+  Supabase Realtime (`postgres_changes` on your own applications and
+  university tasks), so changes made on another device appear automatically
+  with a "Live" indicator in the topbar. Setup: run
+  `supabase/realtime.sql` once.
 - **Installable PWA** — web manifest + icons, so DevHire installs to the
   home screen (Install button appears when the browser offers it).
 
