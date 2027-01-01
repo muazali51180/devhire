@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="DevHire" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0b0f14" />
+    <meta name="theme-color" content="#f6faf7" />
     <meta
       name="description"
       content="DevHire — a job application tracker for developers. Track every application from wishlist to offer, never miss a deadline, and see your response rate at a glance. Built with React, TypeScript and Supabase."
@@ -26,6 +26,17 @@
     <title>DevHire — Job Application Tracker</title>
     <!-- Runtime Supabase config (public/config.js). Loaded before the app so
          the same build can point at any Supabase project without rebuilding. -->
+    <script>
+      // Apply saved theme/accent before first paint (light is default).
+      try {
+        var t = localStorage.getItem('devhire.theme');
+        if (t !== 'light' && t !== 'dark')
+          t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = t;
+        var a = localStorage.getItem('devhire.accent');
+        if (a === 'blue' || a === 'purple') document.documentElement.dataset.accent = a;
+      } catch (e) {}
+    </script>
     <script src="./config.js"></script>
   </head>
   <body>
