@@ -16,8 +16,10 @@ import {
 import type { Application, SortKey, Status, WorkType } from '../types';
 import { SORT_LABELS, STATUSES, STATUS_LABELS, WORK_TYPES, WORK_TYPE_LABELS } from '../types';
 import { computeStats } from '../lib/stats';
-import { deadlineLabel, deadlineState, formatDate } from '../lib/dates';
+import { daysUntil, deadlineLabel, deadlineState, formatDate } from '../lib/dates';
 import ApplicationCard from './ApplicationCard';
+import QuickAdd from './QuickAdd';
+import type { DeadlineFilter } from './TodayStrip';
 
 interface Props {
   applications: Application[];
@@ -26,6 +28,8 @@ interface Props {
   onEdit: (application: Application) => void;
   onDelete: (application: Application) => void;
   onMove: (id: string, status: Status) => void;
+  onQuickAdd: (company: string) => Promise<void>;
+  deadlineFilter: DeadlineFilter | null;
 }
 
 type ViewMode = 'board' | 'list';
@@ -61,6 +65,8 @@ export default function Dashboard({
   onEdit,
   onDelete,
   onMove,
+  onQuickAdd,
+  deadlineFilter,
 }: Props) {
   const [view, setView] = useState<ViewMode>('board');
   const [query, setQuery] = useState('');
@@ -74,6 +80,13 @@ export default function Dashboard({
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const filtered = applications.filter((a) => {
+      if (deadlineFilter) {
+        if (!a.deadline || (a.status !== 'wishlist' && a.status !== 'applied')) return false;
+        const days = daysUntil(a.deadline);
+        if (deadlineFilter === 'today' && days !== 0) return false;
+        if (deadlineFilter === 'tomorrow' && days !== 1) return false;
+        if (deadlineFilter === 'overdue' && days >= 0) return false;
+      }
       if (statusFilter !== 'all' && a.status !== statusFilter) return false;
       if (typeFilter !== 'all' && a.workType !== typeFilter) return false;
       if (!needle) return true;
@@ -83,7 +96,7 @@ export default function Dashboard({
         .includes(needle);
     });
     return sortApplications(filtered, sort);
-  }, [applications, query, statusFilter, typeFilter, sort]);
+  }, [applications, query, statusFilter, typeFilter, sort, deadlineFilter]);
 
   const statCards = [
     { icon: BriefcaseBusiness, label: 'Total applications', value: stats.total },
@@ -100,6 +113,11 @@ export default function Dashboard({
 
   return (
     <main className="dashboard">
+      <QuickAdd
+        placeholder="Quick add — type a company name and press Enter"
+        ariaLabel="Quick add application by company name"
+        onQuickAdd={onQuickAdd}
+      />
       <section className="stats" aria-label="Application statistics">
         {statCards.map((stat) => (
           <article key={stat.label} className={`stat${stat.alert ? ' stat--alert' : ''}`}>

@@ -44,7 +44,13 @@ export default function ApplicationModal({ initial, defaultStatus, saving, onClo
           notes: initial.notes,
           contact: initial.contact,
         }
-      : { ...EMPTY, status: defaultStatus },
+      : {
+          ...EMPTY,
+          status: defaultStatus,
+          // Sensible default: adding straight into Applied etc. means
+          // you applied today, unless you change it.
+          appliedDate: defaultStatus !== 'wishlist' ? todayISO() : '',
+        },
   );
   const [error, setError] = useState('');
 
@@ -155,7 +161,7 @@ export default function ApplicationModal({ initial, defaultStatus, saving, onClo
               </select>
             </label>
             <label className="field">
-              <span>Location</span>
+              <span>Location <span className="field__optional">(optional)</span></span>
               <input
                 value={draft.location}
                 onChange={(e) => set('location', e.target.value)}
@@ -163,7 +169,7 @@ export default function ApplicationModal({ initial, defaultStatus, saving, onClo
               />
             </label>
             <label className="field">
-              <span>Salary / stipend</span>
+              <span>Salary / stipend <span className="field__optional">(optional)</span></span>
               <input
                 value={draft.salary}
                 onChange={(e) => set('salary', e.target.value)}
@@ -171,7 +177,7 @@ export default function ApplicationModal({ initial, defaultStatus, saving, onClo
               />
             </label>
             <label className="field">
-              <span>Deadline</span>
+              <span>Deadline <span className="field__optional">(optional)</span></span>
               <input
                 type="date"
                 value={draft.deadline}
@@ -179,7 +185,7 @@ export default function ApplicationModal({ initial, defaultStatus, saving, onClo
               />
             </label>
             <label className="field">
-              <span>Applied date</span>
+              <span>Applied date <span className="field__optional">(optional)</span></span>
               <input
                 type="date"
                 value={draft.appliedDate}
@@ -187,7 +193,7 @@ export default function ApplicationModal({ initial, defaultStatus, saving, onClo
               />
             </label>
             <label className="field field--wide">
-              <span>Listing link</span>
+              <span>Listing link <span className="field__optional">(optional)</span></span>
               <input
                 type="url"
                 value={draft.link}
@@ -196,7 +202,7 @@ export default function ApplicationModal({ initial, defaultStatus, saving, onClo
               />
             </label>
             <label className="field field--wide">
-              <span>Contact</span>
+              <span>Contact <span className="field__optional">(optional)</span></span>
               <input
                 value={draft.contact}
                 onChange={(e) => set('contact', e.target.value)}
@@ -204,7 +210,7 @@ export default function ApplicationModal({ initial, defaultStatus, saving, onClo
               />
             </label>
             <label className="field field--wide">
-              <span>Notes</span>
+              <span>Notes <span className="field__optional">(optional)</span></span>
               <textarea
                 rows={3}
                 value={draft.notes}
