@@ -39,6 +39,15 @@ tool for a real hunt, not a tutorial clone.
 - **Email deadline reminders** — a Supabase Edge Function + `pg_cron` job
   emails you at 9:00 AM PKT the day before any wishlist/applied deadline,
   so a closing date never slips past unnoticed. Setup below.
+- **University section** — Moellim assignments, labs, activities and tests
+  with subject, type, deadline and Pending → Done → Submitted board, in
+  the same app and the same reminder email. Setup: run
+  `supabase/university-tasks.sql` once, then redeploy the Edge Function.
+- **Quick add + Today strip** — type just a company or task title and press
+  Enter (defaults filled in, edit details later); overdue / due-today /
+  due-tomorrow counts across both sections filter the board in one tap.
+- **Installable PWA** — web manifest + icons, so DevHire installs to the
+  home screen (Install button appears when the browser offers it).
 
 ## Case study
 
