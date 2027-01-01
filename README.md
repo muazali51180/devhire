@@ -11,8 +11,19 @@ Built by [Muaz Ali](https://muaz-ali-portfolio.vercel.app), full-stack developer
 in Lahore, while applying for paid remote internships himself. It is a real
 tool for a real hunt, not a tutorial clone.
 
-![DevHire dashboard](docs/screenshots/dashboard.png)
-<!-- Screenshot placeholder: add docs/screenshots/dashboard.png and docs/screenshots/board.png -->
+## Screenshots
+
+![DevHire landing page](docs/screenshots/landing.png)
+*Landing page — instant demo, no sign-up.*
+
+![DevHire applications dashboard](docs/screenshots/dashboard.png)
+*Applications board with stats, Today strip and quick add.*
+
+![DevHire University section](docs/screenshots/university.png)
+*University section — assignments and labs on a Pending → Done → Submitted board.*
+
+![DevHire on mobile](docs/screenshots/mobile.png)
+*Mobile view — installable to the home screen as a PWA.*
 
 ## Features
 
