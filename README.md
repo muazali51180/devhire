@@ -35,6 +35,9 @@ tool for a real hunt, not a tutorial clone.
   applied date, recency or company.
 - **Real accounts with Supabase** — passwordless magic-link sign-in, Postgres
   storage, and row-level security so every user only ever sees their own rows.
+- **Email deadline reminders** — a Supabase Edge Function + `pg_cron` job
+  emails you at 9:00 AM PKT the day before any wishlist/applied deadline,
+  so a closing date never slips past unnoticed. Setup below.
 
 ## Case study
 
@@ -66,7 +69,9 @@ React 19 + TypeScript (strict) + Vite
 │   └── SupabaseStore   Postgres via @supabase/supabase-js
 ├── src/lib/stats.ts  response rate, urgent deadlines (pure, testable)
 ├── src/lib/dates.ts  deadline states: overdue / due-soon / upcoming
-└── supabase/schema.sql  applications table + owner-only RLS policies
+└── supabase/         schema.sql (table + RLS), reminders.sql (pg_cron
+                      schedule), functions/deadline-reminders (Edge
+                      Function that emails tomorrow's deadlines)
 ```
 
 Deployed as a static site to GitHub Pages via GitHub Actions
@@ -125,6 +130,49 @@ Demo mode works out of the box — no environment variables needed.
 Reload — a **Sign in** button appears, and signed-in users get their own
 private tracker synced to Postgres. (Build-time alternative:
 `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` environment variables.)
+
+## Email reminders
+
+Signed-in users get an email at **9:00 AM PKT** the day before any
+wishlist/applied deadline. It runs entirely on free tiers: a Supabase Edge
+Function (`supabase/functions/deadline-reminders/`) queries applications due
+tomorrow, looks up each owner's email, and sends one summary email per user
+via [Resend](https://resend.com). A `pg_cron` job triggers it daily, and a
+`last_reminded_at` stamp prevents duplicates if the job ever runs twice.
+Demo mode has no accounts, so no reminders there.
+
+One-time setup:
+
+1. **Resend account** — sign up free at [resend.com](https://resend.com)
+   (100 emails/day free) and create an API key. ⚠️ Until you verify your
+   own domain in Resend, the default sender `onboarding@resend.dev` can
+   only email **the address you signed up to Resend with** — so sign up
+   with the same email you use in DevHire, or verify a domain and set the
+   `REMINDER_FROM_EMAIL` secret to an address on it.
+2. **Deploy the function** — Dashboard → **Edge Functions** → *Deploy a new
+   function* → name it `deadline-reminders` and paste in
+   [`supabase/functions/deadline-reminders/index.ts`](supabase/functions/deadline-reminders/index.ts).
+   (CLI alternative: `supabase functions deploy deadline-reminders`.)
+3. **Set secrets** — Dashboard → **Edge Functions → Secrets**: add
+   `RESEND_API_KEY` with your Resend key. `SUPABASE_URL` and
+   `SUPABASE_SERVICE_ROLE_KEY` are provided to functions automatically —
+   do not add them yourself. Optional: `REMINDER_FROM_EMAIL`,
+   `DEVHIRE_URL`. Without `RESEND_API_KEY` the function runs in log-only
+   mode (visible in the function logs), which is a safe way to test first.
+4. **Schedule it** — open [`supabase/reminders.sql`](supabase/reminders.sql),
+   replace `PASTE_YOUR_SERVICE_ROLE_KEY_HERE` with the `service_role` key
+   from **Settings → API**, then paste the file into **SQL Editor** and run
+   it. It adds the dedupe column, enables `pg_cron` + `pg_net`, and
+   schedules the daily 04:00 UTC (09:00 PKT) call. Never commit the
+   filled-in SQL — the service-role key bypasses row-level security.
+   (Tidier: store the key in Supabase **Vault** as `service_role_key` and
+   build the header from
+   `(select decrypted_secret from vault.decrypted_secrets where name = 'service_role_key')`.)
+5. **Test it** — add an application with tomorrow's date as the deadline,
+   then invoke the function once from the Dashboard (Edge Functions →
+   `deadline-reminders` → *Test*), sending the service-role key as the
+   `Authorization: Bearer …` header. `{"dry_run": true}` as the body
+   reports who would be emailed without sending anything.
 
 ## Deploy
 
