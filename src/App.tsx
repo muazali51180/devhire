@@ -21,7 +21,12 @@ import type {
   UniversityTaskDraft,
 } from './types';
 import { STATUS_LABELS, UNIVERSITY_STATUS_LABELS } from './types';
-import { isSupabaseConfigured, supabase } from './lib/supabase';
+import {
+  authCallbackIntent,
+  clearAuthCallbackFromUrl,
+  isSupabaseConfigured,
+  supabase,
+} from './lib/supabase';
 import {
   DemoStore,
   DemoUniversityStore,
@@ -57,7 +62,20 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [authOpen, setAuthOpen] = useState(false);
-  const [recoveryOpen, setRecoveryOpen] = useState(false);
+  const [authInitialView, setAuthInitialView] = useState<'password' | 'forgot'>(
+    'password',
+  );
+  // Arrived from a password-reset email link: open "Set a new password"
+  // immediately, based on the URL captured before supabase-js consumed
+  // it. Relying only on the PASSWORD_RECOVERY event left users on the
+  // home page with no reset screen when the link was expired/used
+  // (error params, no event) or the event raced listener registration.
+  const [recoveryOpen, setRecoveryOpen] = useState(
+    authCallbackIntent?.kind === 'recovery',
+  );
+  const [authLinkExpired, setAuthLinkExpired] = useState(
+    authCallbackIntent?.kind === 'error',
+  );
   const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [modal, setModal] = useState<{
     initial: Application | null;
@@ -156,17 +174,35 @@ export default function App() {
     }
   }, []);
 
+  const openAuth = useCallback((view: 'password' | 'forgot' = 'password') => {
+    setAuthInitialView(view);
+    setAuthOpen(true);
+  }, []);
+
   // Restore a persisted Supabase session (email OTP sign-in).
   useEffect(() => {
     if (!supabase) return;
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session?.user) setUser(data.session.user);
+      if (data.session?.user) {
+        setUser(data.session.user);
+      } else if (authCallbackIntent?.kind === 'code') {
+        // PKCE callback (?code=…) produced no session: the email link
+        // was expired or already used. Say so instead of silently
+        // landing on the home page.
+        setAuthLinkExpired(true);
+        clearAuthCallbackFromUrl();
+      }
     });
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null);
       // Arrived from a "Forgot password" email link: let them set a new
-      // password right away instead of silently signing them in.
-      if (event === 'PASSWORD_RECOVERY') setRecoveryOpen(true);
+      // password right away instead of silently signing them in. (The
+      // URL-intent check above already opened it for implicit links;
+      // this covers PKCE, where only the event knows it was recovery.)
+      if (event === 'PASSWORD_RECOVERY') {
+        setAuthLinkExpired(false);
+        setRecoveryOpen(true);
+      }
     });
     return () => listener.subscription.unsubscribe();
   }, []);
@@ -619,7 +655,7 @@ export default function App() {
             <button
               type="button"
               className="btn btn--ghost btn--sm"
-              onClick={() => setAuthOpen(true)}
+              onClick={() => openAuth()}
             >
               <LogIn size={14} /> Sign in
             </button>
@@ -634,7 +670,7 @@ export default function App() {
       )}
 
       {mode === 'landing' ? (
-        <Landing onTryDemo={enterDemo} onSignIn={() => setAuthOpen(true)} />
+        <Landing onTryDemo={enterDemo} onSignIn={() => openAuth()} />
       ) : (
         <>
           <div className="greeting">
@@ -745,9 +781,76 @@ export default function App() {
           onSave={handleSaveTask}
         />
       )}
-      {authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}
+      {authOpen && (
+        <AuthModal
+          initialView={authInitialView}
+          onClose={() => setAuthOpen(false)}
+        />
+      )}
       {recoveryOpen && (
-        <AuthModal recovery onClose={() => setRecoveryOpen(false)} />
+        <AuthModal
+          recovery
+          onClose={() => {
+            setRecoveryOpen(false);
+            clearAuthCallbackFromUrl();
+          }}
+          onResetSuccess={() => {
+            setRecoveryOpen(false);
+            clearAuthCallbackFromUrl();
+            showToast('Password updated — you are signed in. Welcome back!');
+          }}
+        />
+      )}
+      {authLinkExpired && !recoveryOpen && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => {
+            setAuthLinkExpired(false);
+            clearAuthCallbackFromUrl();
+          }}
+        >
+          <div
+            className="modal modal--narrow confirm-dialog"
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="This reset link has expired"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <span className="confirm-dialog__icon" aria-hidden="true">
+              <MailCheck size={24} />
+            </span>
+            <h2>This reset link has expired</h2>
+            <p>
+              Password reset links work only once and expire after 1 hour.
+              Request a fresh link, then check your inbox or spam folder.
+            </p>
+            <footer className="form__actions">
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => {
+                  setAuthLinkExpired(false);
+                  clearAuthCallbackFromUrl();
+                }}
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                className="btn btn--primary"
+                autoFocus
+                onClick={() => {
+                  setAuthLinkExpired(false);
+                  clearAuthCallbackFromUrl();
+                  openAuth('forgot');
+                }}
+              >
+                Request a new link
+              </button>
+            </footer>
+          </div>
+        </div>
       )}
       {signOutConfirmOpen && (
         <div

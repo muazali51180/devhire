@@ -1305,7 +1305,7 @@ a { color: var(--accent); }
 .field textarea { resize: vertical; min-height: 84px; line-height: 1.5; }
 
 .form__error {
-  color: #fca5a5;
+  color: var(--red);
   background: rgb(var(--red-rgb) / 0.1);
   border: 1px solid rgb(var(--red-rgb) / 0.42);
   border-radius: 11px;
