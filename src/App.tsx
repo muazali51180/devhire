@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BriefcaseBusiness, LogIn, LogOut, MailCheck, RotateCcw } from 'lucide-react';
+import { BriefcaseBusiness, CheckCircle2, LogIn, LogOut, MailCheck, RotateCcw } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import type { Application, ApplicationDraft, Status } from './types';
+import { STATUS_LABELS } from './types';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { DemoStore, SupabaseStore, type ApplicationStore } from './lib/store';
 import Landing from './components/Landing';
@@ -23,6 +24,14 @@ export default function App() {
     defaultStatus: Status;
   } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState('');
+  const toastTimer = useRef<number | undefined>(undefined);
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(''), 3200);
+  }, []);
 
   const demoStore = useMemo(() => new DemoStore(), []);
   const storeRef = useRef<ApplicationStore>(demoStore);
@@ -77,6 +86,7 @@ export default function App() {
   const resetDemo = () => {
     localStorage.removeItem('devhire.demo.applications.v1');
     void loadApplications(demoStore);
+    showToast('Demo data reset');
   };
 
   const handleSave = async (draft: ApplicationDraft) => {
@@ -91,6 +101,11 @@ export default function App() {
         setApplications((prev) => [created, ...prev]);
       }
       setModal(null);
+      showToast(
+        modal?.initial
+          ? `${draft.company} updated`
+          : `${draft.company} added to ${STATUS_LABELS[draft.status]}`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save the application.');
     } finally {
@@ -106,6 +121,7 @@ export default function App() {
     setApplications((prev) => prev.filter((a) => a.id !== application.id));
     try {
       await storeRef.current.remove(application.id);
+      showToast(`${application.company} deleted`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not delete the application.');
       void loadApplications(storeRef.current);
@@ -121,6 +137,7 @@ export default function App() {
     );
     try {
       await storeRef.current.setStatus(id, status);
+      showToast(`${target.company} moved to ${STATUS_LABELS[status]}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not move the application.');
       void loadApplications(storeRef.current);
@@ -212,6 +229,12 @@ export default function App() {
         />
       )}
       {authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}
+
+      {toast && (
+        <div className="toast" role="status" aria-live="polite">
+          <CheckCircle2 size={17} /> {toast}
+        </div>
+      )}
     </div>
   );
 }
