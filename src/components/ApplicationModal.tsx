@@ -108,7 +108,8 @@ export default function ApplicationModal({ initial, defaultStatus, saving, onClo
       >
         <header className="modal__head">
           <h2>{initial ? 'Edit application' : 'Add application'}</h2>
-          <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+          <button type="button" className="icon-btn" aria-label="Close"
+            title="Close" onClick={onClose}>
             <X size={18} />
           </button>
         </header>

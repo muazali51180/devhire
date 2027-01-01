@@ -144,6 +144,7 @@ export default function Dashboard({
               type="button"
               className="icon-btn search__clear"
               aria-label="Clear search"
+              title="Clear search"
               onClick={() => setQuery('')}
             >
               <X size={16} />
@@ -277,6 +278,7 @@ export default function Dashboard({
                     type="button"
                     className="icon-btn"
                     aria-label={`Add to ${STATUS_LABELS[status]}`}
+            title={`Add to ${STATUS_LABELS[status]}`}
                     onClick={() => onAdd(status)}
                   >
                     <Plus size={15} />

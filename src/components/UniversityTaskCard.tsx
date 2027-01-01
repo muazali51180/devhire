@@ -60,6 +60,7 @@ export default function UniversityTaskCard({ task, onEdit, onDelete }: Props) {
             type="button"
             className="icon-btn"
             aria-label={`Edit ${task.title}`}
+            title={`Edit ${task.title}`}
             onClick={() => onEdit(task)}
           >
             <Pencil size={15} />
@@ -68,6 +69,7 @@ export default function UniversityTaskCard({ task, onEdit, onDelete }: Props) {
             type="button"
             className="icon-btn icon-btn--danger"
             aria-label={`Delete ${task.title}`}
+            title={`Delete ${task.title}`}
             onClick={() => onDelete(task)}
           >
             <Trash2 size={15} />

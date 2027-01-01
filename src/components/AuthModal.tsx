@@ -457,6 +457,14 @@ export default function AuthModal({
     </label>
   );
 
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   const heading =
     view === 'reset'
       ? 'Set a new password'
@@ -479,7 +487,8 @@ export default function AuthModal({
       >
         <header className="modal__head">
           <h2>{heading}</h2>
-          <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+          <button type="button" className="icon-btn" aria-label="Close"
+            title="Close" onClick={onClose}>
             <X size={18} />
           </button>
         </header>

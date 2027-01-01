@@ -97,7 +97,8 @@ export default function UniversityTaskModal({
       >
         <header className="modal__head">
           <h2>{initial ? 'Edit task' : 'Add task'}</h2>
-          <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+          <button type="button" className="icon-btn" aria-label="Close"
+            title="Close" onClick={onClose}>
             <X size={18} />
           </button>
         </header>

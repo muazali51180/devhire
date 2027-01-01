@@ -51,6 +51,7 @@ export default function ApplicationCard({ application, onEdit, onDelete, onDragS
             type="button"
             className="icon-btn"
             aria-label={`Edit ${application.company}`}
+            title={`Edit ${application.company}`}
             onClick={() => onEdit(application)}
           >
             <Pencil size={15} />
@@ -59,6 +60,7 @@ export default function ApplicationCard({ application, onEdit, onDelete, onDragS
             type="button"
             className="icon-btn icon-btn--danger"
             aria-label={`Delete ${application.company}`}
+            title={`Delete ${application.company}`}
             onClick={() => onDelete(application)}
           >
             <Trash2 size={15} />

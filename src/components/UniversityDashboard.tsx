@@ -154,6 +154,7 @@ export default function UniversityDashboard({
               type="button"
               className="icon-btn search__clear"
               aria-label="Clear search"
+              title="Clear search"
               onClick={() => setQuery('')}
             >
               <X size={16} />
@@ -285,6 +286,7 @@ export default function UniversityDashboard({
                     type="button"
                     className="icon-btn"
                     aria-label={`Add to ${UNIVERSITY_STATUS_LABELS[status]}`}
+            title={`Add to ${UNIVERSITY_STATUS_LABELS[status]}`}
                     onClick={() => onAdd(status)}
                   >
                     <Plus size={15} />
