@@ -13,6 +13,10 @@ interface Props {
   onClose: () => void;
   /** Opened from a password-recovery email link: set a new password. */
   recovery?: boolean;
+  /** Which form to show first (e.g. straight to Forgot password). */
+  initialView?: 'password' | 'forgot';
+  /** Called after a successful password reset (toast + close in App). */
+  onResetSuccess?: () => void;
 }
 
 const CODE_LENGTH = 6;
@@ -50,6 +54,23 @@ function friendlyError(
       return 'That email address does not look valid. Check it and try again.';
     }
   }
+  if (context === 'reset') {
+    if (
+      lower.includes('session') ||
+      lower.includes('not authenticated') ||
+      lower.includes('jwt') ||
+      lower.includes('expired') ||
+      lower.includes('invalid')
+    ) {
+      return 'This reset link has expired or was already used. Request a new link below and open the newest email.';
+    }
+    if (lower.includes('same') || lower.includes('different')) {
+      return 'Your new password must be different from your old password.';
+    }
+    if (lower.includes('password') && (lower.includes('weak') || lower.includes('short') || lower.includes('least'))) {
+      return `Password is too weak. Use at least ${MIN_PASSWORD_LENGTH} characters with a mix of letters and numbers.`;
+    }
+  }
   if (context === 'verify') {
     if (lower.includes('expired')) {
       return 'That code has expired. Tap "Resend code" to get a fresh one.';
@@ -81,9 +102,15 @@ const STRENGTH_LABELS = ['', 'Weak', 'Okay', 'Good', 'Strong'];
  * a secondary option so accounts created before passwords existed (OTP
  * only) are never locked out.
  */
-export default function AuthModal({ onClose, recovery = false }: Props) {
+export default function AuthModal({
+  onClose,
+  recovery = false,
+  initialView = 'password',
+  onResetSuccess,
+}: Props) {
   const [mode, setMode] = useState<Mode>('signin');
-  const [view, setView] = useState<View>(recovery ? 'reset' : 'password');
+  const [view, setView] = useState<View>(recovery ? 'reset' : initialView);
+  const [resetLinkDead, setResetLinkDead] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -166,7 +193,7 @@ export default function AuthModal({ onClose, recovery = false }: Props) {
     setPassword('');
     setConfirmPassword('');
     setNotice(
-      `Account created. We sent a confirmation email to ${email.trim()} — open it to confirm, then sign in with your password.`,
+      'Account created. Confirmation link sent to your email — check your inbox or spam folder. Then sign in with your password.',
     );
   };
 
@@ -204,7 +231,7 @@ export default function AuthModal({ onClose, recovery = false }: Props) {
       return;
     }
     setNotice(
-      `If an account exists for ${email.trim()}, a password reset link is on its way. Open it to set a new password.`,
+      'Reset link sent to your email — check your inbox or spam folder.',
     );
   };
 
@@ -215,10 +242,29 @@ export default function AuthModal({ onClose, recovery = false }: Props) {
     setNotice('');
     if (!validatePassword()) return;
     setBusy(true);
+    // A reset link only works if it established a recovery session.
+    // If it did not (expired, already used, or opened in a different
+    // browser), updateUser would fail cryptically — check first and
+    // offer a fresh link instead.
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData.session) {
+      setBusy(false);
+      setResetLinkDead(true);
+      setError(
+        'This reset link has expired or was already used. Request a new link below and open the newest email.',
+      );
+      return;
+    }
     const { error: authError } = await supabase.auth.updateUser({ password });
     setBusy(false);
     if (authError) {
-      setError(friendlyError(authError.message, 'reset'));
+      const message = friendlyError(authError.message, 'reset');
+      if (message.startsWith('This reset link')) setResetLinkDead(true);
+      setError(message);
+      return;
+    }
+    if (onResetSuccess) {
+      onResetSuccess();
       return;
     }
     setNotice('Password updated. You are signed in — welcome back!');
@@ -262,7 +308,7 @@ export default function AuthModal({ onClose, recovery = false }: Props) {
     if (cooldown > 0 || busy) return;
     if (await sendCode()) {
       setDigits(Array(CODE_LENGTH).fill(''));
-      setNotice(`A new code was sent to ${email.trim()}.`);
+      setNotice('Code sent to your email — check your inbox or spam folder.');
       inputRefs.current[0]?.focus();
     }
   };
@@ -542,8 +588,7 @@ export default function AuthModal({ onClose, recovery = false }: Props) {
           <form className="form" onSubmit={handleForgot}>
             <p className="auth-intro">
               Enter your account email and we will send you a link to set a
-              new password. This also works if you first joined with an
-              email code and never set a password.
+              new password.
             </p>
             {emailField(true)}
             {notice && <p className="auth-notice">{notice}</p>}
@@ -583,6 +628,24 @@ export default function AuthModal({ onClose, recovery = false }: Props) {
             {confirmField}
             {notice && <p className="auth-notice">{notice}</p>}
             {error && <p className="form__error">{error}</p>}
+            {resetLinkDead && (
+              <div className="auth-code-links">
+                <button
+                  type="button"
+                  className="auth-link"
+                  onClick={() => {
+                    setResetLinkDead(false);
+                    setError('');
+                    setNotice('');
+                    setPassword('');
+                    setConfirmPassword('');
+                    setView('forgot');
+                  }}
+                >
+                  Request a new reset link
+                </button>
+              </div>
+            )}
             <footer className="form__actions">
               <button type="button" className="btn btn--ghost" onClick={onClose}>
                 Cancel
@@ -631,9 +694,8 @@ export default function AuthModal({ onClose, recovery = false }: Props) {
             <div className="auth-code-head">
               <MailCheck size={34} />
               <p className="auth-intro">
-                We sent a 6-digit code to <strong>{email.trim()}</strong>.
-                Enter it below to sign in. The code expires soon — check your
-                spam folder if it does not arrive.
+                Code sent to your email — check your inbox or spam folder.
+                Enter the 6 digits below to sign in.
               </p>
             </div>
 
