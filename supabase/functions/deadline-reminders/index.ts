@@ -2,8 +2,9 @@
 //
 // Runs once a day from pg_cron (see supabase/reminders.sql, 04:00 UTC =
 // 09:00 PKT). Finds applications whose deadline is TOMORROW (Pakistan time)
-// and whose status is still wishlist/applied, then emails each owner one
-// summary of everything due tomorrow.
+// and whose status is still wishlist/applied, plus university tasks due
+// tomorrow that are still pending, then emails each owner ONE summary of
+// everything due tomorrow (both sections in a single email).
 //
 // Email goes through Resend (https://resend.com, free tier) when the
 // RESEND_API_KEY secret is set. Without it the function only logs what it
@@ -16,9 +17,9 @@
 //   DEVHIRE_URL           optional, default the live GitHub Pages site
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided automatically.
 //
-// Dedupe: applications.last_reminded_at is stamped after a successful send,
-// and rows already reminded today (PKT) are skipped, so a cron retry or a
-// manual re-run never double-emails anyone.
+// Dedupe: last_reminded_at (on both tables) is stamped after a successful
+// send, and rows already reminded today (PKT) are skipped, so a cron retry
+// or a manual re-run never double-emails anyone.
 
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -35,6 +36,17 @@ interface DueApplication {
   location: string;
   work_type: string;
   salary: string;
+  link: string;
+  deadline: string; // yyyy-mm-dd
+  status: string;
+}
+
+interface DueUniversityTask {
+  id: string;
+  owner_id: string;
+  title: string;
+  subject: string;
+  type: string;
   link: string;
   deadline: string; // yyyy-mm-dd
   status: string;
@@ -64,7 +76,7 @@ function escapeHtml(value: string): string {
     .replaceAll('"', '&quot;');
 }
 
-function reminderEmailHtml(apps: DueApplication[]): string {
+function reminderEmailHtml(apps: DueApplication[], tasks: DueUniversityTask[]): string {
   const rows = apps
     .map((app) => {
       const meta = [app.location, app.work_type, app.salary]
@@ -92,7 +104,44 @@ function reminderEmailHtml(apps: DueApplication[]): string {
     })
     .join('');
 
-  const count = apps.length;
+  const taskRows = tasks
+    .map((task) => {
+      const meta = [task.subject, task.type].filter(Boolean).map(escapeHtml).join(' · ');
+      const open = task.link
+        ? ` &nbsp;<a href="${escapeHtml(task.link)}" style="color:#34d399;">Open in Moellim</a>`
+        : '';
+      return `
+        <tr>
+          <td style="padding:14px 16px;border:1px solid #26313f;border-radius:10px;background:#131a24;">
+            <div style="font-size:16px;font-weight:700;color:#f3f6fb;">
+              🎓 ${escapeHtml(task.title)}
+            </div>
+            <div style="margin-top:4px;font-size:13px;color:#9fb0c3;">
+              ${meta}${meta ? ' · ' : ''}Status: ${escapeHtml(task.status)}${open}
+            </div>
+            <div style="margin-top:6px;font-size:13px;color:#fbbf24;">
+              ⏰ Deadline: tomorrow, ${prettyDate(task.deadline)}
+            </div>
+          </td>
+        </tr>
+        <tr><td style="height:10px;"></td></tr>`;
+    })
+    .join('');
+
+  const sectionHead = (label: string) => `
+      <tr>
+        <td style="padding:4px 0 10px;font-size:13px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#9fb0c3;">
+          ${label}
+        </td>
+      </tr>`;
+
+  const count = apps.length + tasks.length;
+  const intro =
+    tasks.length === 0
+      ? `${count === 1 ? 'One application deadline is' : `${count} application deadlines are`} coming up`
+      : apps.length === 0
+        ? `${count === 1 ? 'One university deadline is' : `${count} university deadlines are`} coming up`
+        : `${count} deadlines (applications + university) are coming up`;
   return `<!doctype html>
 <html>
   <body style="margin:0;padding:24px;background:#0b1017;font-family:Arial,Helvetica,sans-serif;">
@@ -104,12 +153,14 @@ function reminderEmailHtml(apps: DueApplication[]): string {
       </tr>
       <tr>
         <td style="padding-bottom:18px;font-size:14px;line-height:1.5;color:#c6d2e0;">
-          ${count === 1 ? 'One application deadline is' : `${count} application deadlines are`}
-          coming up <strong style="color:#f3f6fb;">tomorrow</strong>. A quick
+          ${intro} <strong style="color:#f3f6fb;">tomorrow</strong>. A quick
           review today beats a missed deadline tomorrow.
         </td>
       </tr>
+      ${apps.length > 0 && tasks.length > 0 ? sectionHead('Applications') : ''}
       ${rows}
+      ${apps.length > 0 && tasks.length > 0 ? sectionHead('University') : ''}
+      ${taskRows}
       <tr>
         <td style="padding-top:8px;">
           <a href="${DEVHIRE_URL}"
@@ -208,19 +259,43 @@ Deno.serve(async (request: Request) => {
 
   const due = (data ?? []) as DueApplication[];
 
-  // Group by owner so each person gets one email, not one per application.
-  const byOwner = new Map<string, DueApplication[]>();
-  for (const app of due) {
-    const list = byOwner.get(app.owner_id) ?? [];
-    list.push(app);
-    byOwner.set(app.owner_id, list);
+  // University tasks due tomorrow, still pending. If the table does not
+  // exist yet (function redeployed before university-tasks.sql was run),
+  // log and carry on with applications only — reminders must not break.
+  let dueTasks: DueUniversityTask[] = [];
+  const { data: taskData, error: taskError } = await supabase
+    .from('university_tasks')
+    .select('id, owner_id, title, subject, type, link, deadline, status')
+    .eq('deadline', tomorrowPkt)
+    .eq('status', 'pending')
+    .or(`last_reminded_at.is.null,last_reminded_at.lt.${todayStartIso}`)
+    .order('subject');
+  if (taskError) {
+    console.error('university_tasks query failed (continuing):', taskError.message);
+  } else {
+    dueTasks = (taskData ?? []) as DueUniversityTask[];
   }
+
+  // Group by owner so each person gets ONE email covering both sections.
+  interface OwnerDue {
+    apps: DueApplication[];
+    tasks: DueUniversityTask[];
+  }
+  const byOwner = new Map<string, OwnerDue>();
+  const bucket = (ownerId: string): OwnerDue => {
+    const existing = byOwner.get(ownerId) ?? { apps: [], tasks: [] };
+    byOwner.set(ownerId, existing);
+    return existing;
+  };
+  for (const app of due) bucket(app.owner_id).apps.push(app);
+  for (const task of dueTasks) bucket(task.owner_id).tasks.push(task);
 
   const resendKey = Deno.env.get('RESEND_API_KEY');
   const summary = {
     date_checked_pkt: todayPkt,
     deadline_date: tomorrowPkt,
     applications_due: due.length,
+    university_tasks_due: dueTasks.length,
     owners: byOwner.size,
     emails_sent: 0,
     log_only: !resendKey,
@@ -228,7 +303,7 @@ Deno.serve(async (request: Request) => {
     failures: [] as string[],
   };
 
-  for (const [ownerId, apps] of byOwner) {
+  for (const [ownerId, { apps, tasks }] of byOwner) {
     // Owner email lives in auth.users, reachable only via the admin API.
     const { data: userData, error: userError } =
       await supabase.auth.admin.getUserById(ownerId);
@@ -240,10 +315,17 @@ Deno.serve(async (request: Request) => {
       continue;
     }
 
+    const total = apps.length + tasks.length;
     const subject =
-      apps.length === 1
-        ? `⏰ Deadline tomorrow: ${apps[0].role} at ${apps[0].company}`
-        : `⏰ ${apps.length} application deadlines tomorrow`;
+      tasks.length === 0
+        ? apps.length === 1
+          ? `⏰ Deadline tomorrow: ${apps[0].role} at ${apps[0].company}`
+          : `⏰ ${apps.length} application deadlines tomorrow`
+        : apps.length === 0
+          ? tasks.length === 1
+            ? `⏰ University deadline tomorrow: ${tasks[0].title}`
+            : `⏰ ${tasks.length} university deadlines tomorrow`
+          : `⏰ ${total} deadlines tomorrow (applications + university)`;
 
     if (dryRun) {
       console.log(`[dry-run] would email ${email}: ${subject}`);
@@ -259,7 +341,7 @@ Deno.serve(async (request: Request) => {
     }
 
     try {
-      await sendViaResend(resendKey, email, subject, reminderEmailHtml(apps));
+      await sendViaResend(resendKey, email, subject, reminderEmailHtml(apps, tasks));
     } catch (err) {
       summary.failures.push(
         `${email}: ${err instanceof Error ? err.message : String(err)}`,
@@ -269,17 +351,34 @@ Deno.serve(async (request: Request) => {
 
     summary.emails_sent += 1;
 
-    const { error: stampError } = await supabase
-      .from('applications')
-      .update({ last_reminded_at: new Date().toISOString() })
-      .in(
-        'id',
-        apps.map((app) => app.id),
-      );
-    if (stampError) {
-      // Email already sent; a failed stamp only risks a duplicate on a
-      // same-day re-run, so report it but don't fail the whole job.
-      summary.failures.push(`${email}: sent, but stamp failed: ${stampError.message}`);
+    const stamp = new Date().toISOString();
+    if (apps.length > 0) {
+      const { error: stampError } = await supabase
+        .from('applications')
+        .update({ last_reminded_at: stamp })
+        .in(
+          'id',
+          apps.map((app) => app.id),
+        );
+      if (stampError) {
+        // Email already sent; a failed stamp only risks a duplicate on a
+        // same-day re-run, so report it but don't fail the whole job.
+        summary.failures.push(`${email}: sent, but stamp failed: ${stampError.message}`);
+      }
+    }
+    if (tasks.length > 0) {
+      const { error: stampError } = await supabase
+        .from('university_tasks')
+        .update({ last_reminded_at: stamp })
+        .in(
+          'id',
+          tasks.map((task) => task.id),
+        );
+      if (stampError) {
+        summary.failures.push(
+          `${email}: sent, but university stamp failed: ${stampError.message}`,
+        );
+      }
     }
   }
 
