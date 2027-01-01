@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BriefcaseBusiness, LogIn, LogOut, RotateCcw } from 'lucide-react';
+import { BriefcaseBusiness, LogIn, LogOut, MailCheck, RotateCcw } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import type { Application, ApplicationDraft, Status } from './types';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
@@ -158,6 +158,12 @@ export default function App() {
           {mode === 'account' && user && (
             <>
               <span className="mode-pill">{user.email}</span>
+              <span
+                className="mode-pill mode-pill--reminders"
+                title="We email you at 9:00 AM PKT the day before a wishlist/applied deadline"
+              >
+                <MailCheck size={13} /> Email reminders on
+              </span>
               <button type="button" className="btn btn--ghost btn--sm" onClick={signOut}>
                 <LogOut size={14} /> Sign out
               </button>

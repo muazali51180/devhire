@@ -108,6 +108,14 @@ a {
   background: var(--bg-soft);
 }
 
+.mode-pill--reminders {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  border-color: rgba(52, 211, 153, 0.4);
+}
+
 .app-error {
   background: rgba(248, 113, 113, 0.12);
   border: 1px solid rgba(248, 113, 113, 0.45);
