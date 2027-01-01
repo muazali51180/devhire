@@ -57,6 +57,8 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [authOpen, setAuthOpen] = useState(false);
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [modal, setModal] = useState<{
     initial: Application | null;
     defaultStatus: Status;
@@ -159,8 +161,11 @@ export default function App() {
     supabase.auth.getSession().then(({ data }) => {
       if (data.session?.user) setUser(data.session.user);
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null);
+      // Arrived from a "Forgot password" email link: let them set a new
+      // password right away instead of silently signing them in.
+      if (event === 'PASSWORD_RECOVERY') setRecoveryOpen(true);
     });
     return () => listener.subscription.unsubscribe();
   }, []);
@@ -416,6 +421,7 @@ export default function App() {
   };
 
   const signOut = async () => {
+    setSignOutConfirmOpen(false);
     await supabase?.auth.signOut();
   };
 
@@ -489,7 +495,11 @@ export default function App() {
               >
                 <MailCheck size={13} /> Email reminders on
               </span>
-              <button type="button" className="btn btn--ghost btn--sm" onClick={signOut}>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                onClick={() => setSignOutConfirmOpen(true)}
+              >
                 <LogOut size={14} /> Sign out
               </button>
             </>
@@ -625,6 +635,50 @@ export default function App() {
         />
       )}
       {authOpen && <AuthModal onClose={() => setAuthOpen(false)} />}
+      {recoveryOpen && (
+        <AuthModal recovery onClose={() => setRecoveryOpen(false)} />
+      )}
+      {signOutConfirmOpen && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={() => setSignOutConfirmOpen(false)}
+        >
+          <div
+            className="modal modal--narrow confirm-dialog"
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="Sign out of DevHire?"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <span className="confirm-dialog__icon" aria-hidden="true">
+              <LogOut size={24} />
+            </span>
+            <h2>Sign out of DevHire?</h2>
+            <p>
+              You will need your email and password to sign in again. Your
+              applications and university tasks stay saved in your account.
+            </p>
+            <footer className="form__actions">
+              <button
+                type="button"
+                className="btn btn--ghost"
+                autoFocus
+                onClick={() => setSignOutConfirmOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => void signOut()}
+              >
+                <LogOut size={15} /> Sign out
+              </button>
+            </footer>
+          </div>
+        </div>
+      )}
 
       {toast && (
         <div className="toast" role="status" aria-live="polite">
